@@ -200,7 +200,7 @@ function screen(title,...kids){ui.innerHTML=`<header><span>🏆 ${G.t}</span><sp
 function lobby(){state='ready';if(CH[G.ch].r==1&&G.best>=CH[G.ch].need)G.own[G.ch]=1;const h=CH[G.ch];
  const hero=document.createElement('div');hero.className='hero';hero.innerHTML=`<i>${h.ic}</i><b>${h.n}</b><small>Lv.${G.lv[G.ch]} · ${h.d}</small>`;
  const nav=document.createElement('nav');const next=STEP[G.got];
- nav.append(el(`🧭 ${MODES[G.mode][0]} · ${MAPS[G.map][0]}`,modes),el('👥 캐릭터',pick),el('🛒 상점',()=>shop()),el('🏆 랭킹',()=>window.ranking?ranking():alert('서버에 연결하지 못했어요.')),el(window.cloudName?'☁️ '+window.cloudName()+' · 로그아웃':'☁️ Google 로그인',()=>window.account?account():alert('서버에 연결하지 못했어요. 인터넷을 확인해 주세요.')),el(G.mute?'🔇 효과음 꺼짐':'🔊 효과음 켜짐',()=>{G.mute=!G.mute;save();lobby()}),el(`🗺️ 트로피 로드${next&&G.t>=next||CH.some((h,i)=>h.r==1&&!G.own[i]&&G.best>=h.need)?' ❗':''}`,road),el('⚔️ 출항!',()=>{ui.style.display='none';reset()}));
+ nav.append(el(`🧭 ${MODES[G.mode][0]} · ${MAPS[G.map][0]}`,modes),el('👥 캐릭터',pick),el('🛒 상점',()=>shop()),el('🏆 랭킹',()=>window.ranking?ranking():alert('서버에 연결하지 못했어요.')),el(window.cloudName?'☁️ '+window.cloudName()+' · 로그아웃':'☁️ Google 로그인',()=>window.account?account():alert('서버에 연결하지 못했어요. 인터넷을 확인해 주세요.')),...(window.cloudName?[el('✏️ 닉네임',()=>window.setNick())]:[]),el(G.mute?'🔇 효과음 꺼짐':'🔊 효과음 켜짐',()=>{G.mute=!G.mute;save();lobby()}),el(`🗺️ 트로피 로드${next&&G.t>=next||CH.some((h,i)=>h.r==1&&!G.own[i]&&G.best>=h.need)?' ❗':''}`,road),el('⚔️ 출항!',()=>{ui.style.display='none';reset()}));
  nav.lastChild.className='go';screen('“짭”짤한 난투',hero,nav)}
 function loadCode(t){try{const d=JSON.parse(atob(t.replace(/\s/g,'').replace(/^DAT1\./,'')));const ok=v=>typeof v=='number'&&isFinite(v)||typeof v=='boolean'||v&&typeof v=='object'&&Object.values(v).every(ok);if(!d||!Array.isArray(d.lv)||typeof d.t!='number'||!ok(d))return false;Object.assign(G,d);G.lv=CH.map((_,i)=>G.lv[i]||1);G.own=G.own||{};if(!CH[G.ch])G.ch=0;if(!MODES[G.mode])G.mode=0;if(!MAPS[G.map])G.map=0;save();return true}catch(e){return false}}
 function modes(){const card=(t,d,on,f)=>{const b=el(`<b>${t}</b>${d?`<br><small>${d}</small>`:''}`,()=>{f();save();modes()});if(on)b.style.outline='4px solid #fbbf24';return b};
@@ -410,7 +410,7 @@ let user=null,ready=false;
 const ref=()=>firebase.database().ref('users/'+user.uid);
 window.cloudPush=()=>{if(user&&ready)ref().set({s:JSON.stringify(G),at:G.at||Date.now()}).catch(e=>console.warn(e))};
 window.account=()=>{if(user)return firebase.auth().signOut();firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>alert('로그인 실패: '+e.code))};
-firebase.auth().onAuthStateChanged(async u=>{user=u;ready=false;window.cloudName=u?()=>(u.displayName||'내 계정').replace(/[<>&]/g,''):null;
+firebase.auth().onAuthStateChanged(async u=>{user=u;ready=false;window.myNick=null;window.cloudName=u?()=>window.myNick||'내 계정':null;
  if(u)try{const v=(await ref().get()).val();let linked;try{linked=localStorage.getItem('abrawl_uid')}catch(e){}
    if(v&&v.s&&(linked!=u.uid||v.at>(G.at||0))){const d=JSON.parse(v.s);
      if(linked!=u.uid&&!confirm('계정 기록(🏆 '+d.t+')을 불러올까요?\n이 기기 기록(🏆 '+G.t+')은 바뀌어요.'))return firebase.auth().signOut();
@@ -418,7 +418,18 @@ firebase.auth().onAuthStateChanged(async u=>{user=u;ready=false;window.cloudName
    ready=true;try{localStorage.setItem('abrawl_uid',u.uid)}catch(e){}
    cloudPush();if(linked!=u.uid)alert('계정에 저장됐어요!')}
   catch(e){alert('계정 저장 실패: '+(e.code||e.message))}
- if(state!='play')lobby()});
+ let ask=false;
+ if(u)try{window.myNick=(await firebase.database().ref('profiles/'+u.uid+'/nick').get()).val();ask=!window.myNick}catch(e){console.warn(e)}
+ if(state!='play'){lobby();if(ask)window.setNick()}});
+window.setNick=async()=>{const u=firebase.auth().currentUser;if(!u)return alert('먼저 Google 로그인을 해주세요.');
+ const old=window.myNick,n=(prompt('닉네임 (한글·영문·숫자·_ 2~10자, 실명은 쓰지 마세요)',old||'')||'').trim();
+ if(!n||n==old)return;
+ if(!/^[가-힣a-zA-Z0-9_]{2,10}$/.test(n))return alert('한글·영문·숫자·_ 로 2~10자만 쓸 수 있어요.');
+ const db=firebase.database(),up={['nicks/'+n]:u.uid,['profiles/'+u.uid+'/nick']:n};if(old)up['nicks/'+old]=null;
+ try{await db.ref().update(up)}catch(e){return alert('이미 사용 중인 닉네임이거나 저장할 수 없어요.')}
+ window.myNick=n;
+ try{const r=db.ref('rank/'+u.uid),v=(await r.get()).val();if(v)await r.set({n,s:v.s,at:firebase.database.ServerValue.TIMESTAMP})}catch(e){console.warn(e)}
+ if(state!='play')lobby()};
 }
 
 // 랭킹 (시즌 점수는 0부터, 서버 규칙이 +8 / -3 만 허용)
@@ -426,7 +437,7 @@ if(window.firebase){
 const me_=()=>{const u=firebase.auth().currentUser;return u&&firebase.database().ref('rank/'+u.uid)};
 const put=(r,n,v)=>r.set({n,s:v,at:firebase.database.ServerValue.TIMESTAMP});
 window.ranking=async()=>{try{const r=me_();if(!r)return alert('먼저 Google 로그인을 해주세요.');
-  if(!(await r.get()).exists()){const n=(prompt('랭킹에 보일 별명 (12자까지, 실명은 쓰지 마세요)')||'').trim().slice(0,12);if(!n)return;await put(r,n,0)}
+  if(!(await r.get()).exists()){if(!window.myNick)await window.setNick();if(!window.myNick)return;await put(r,window.myNick,0)}
   const q=await firebase.database().ref('rank').orderByChild('s').limitToLast(20).get(),list=[];q.forEach(c=>{list.push({id:c.key,...c.val()})});
   const rows=list.reverse().map((v,i)=>{const b=document.createElement('b');b.textContent=(i+1)+'위 · '+v.n+' · 🏆 '+v.s+(v.id==firebase.auth().currentUser.uid?' (나)':'');return b});
   screen('랭킹',...rows,el('← 항구',lobby))}catch(e){alert('랭킹을 불러오지 못했어요: '+(e.code||e.message))}};
