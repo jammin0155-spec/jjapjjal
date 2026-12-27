@@ -1,4 +1,7 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>“짭”짤한 난투</title>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>“짭”짤한 난투</title>
 <meta name="claude:search" content="위에서 내려다보는 난투 게임 짭짤한 난투(옛 이름 닻잡이 쇼다운). 조이스틱과 스킬 버튼으로 싸우며 캐릭터를 모으고 트로피 로드와 상점을 이용한다.">
 <meta name="claude:search" content="위에서 내려다보는 2D 난투 게임. 조이스틱으로 싸우며 필살기를 모으고 파워 큐브를 먹어 봇 7명을 쓰러뜨리고 끝까지 살아남는다. 풀숲에 숨고 독구름을 피한다.">
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#1d3b53}canvas{display:block;touch-action:none;user-select:none}#ui{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;gap:10px;overflow:auto;padding:calc(12px + env(safe-area-inset-top,0px)) 14px 24px;box-sizing:border-box;background:linear-gradient(#0c4a6e,#0e7490 60%,#b45309);color:#fff;font:16px sans-serif;text-align:center}
@@ -199,11 +202,7 @@ function lobby(){state='ready';if(CH[G.ch].r==1&&G.best>=CH[G.ch].need)G.own[G.c
  const nav=document.createElement('nav');const next=STEP[G.got];
  nav.append(el(`🧭 ${MODES[G.mode][0]} · ${MAPS[G.map][0]}`,modes),el('👥 캐릭터',pick),el('🛒 상점',()=>shop()),el('🏆 랭킹',()=>window.ranking?ranking():alert('서버에 연결하지 못했어요.')),el(window.cloudName?'☁️ '+window.cloudName()+' · 로그아웃':'☁️ Google 로그인',()=>window.account?account():alert('서버에 연결하지 못했어요. 인터넷을 확인해 주세요.')),el(G.mute?'🔇 효과음 꺼짐':'🔊 효과음 켜짐',()=>{G.mute=!G.mute;save();lobby()}),el(`🗺️ 트로피 로드${next&&G.t>=next||CH.some((h,i)=>h.r==1&&!G.own[i]&&G.best>=h.need)?' ❗':''}`,road),el('⚔️ 출항!',()=>{ui.style.display='none';reset()}));
  nav.lastChild.className='go';screen('“짭”짤한 난투',hero,nav)}
-const makeCode=()=>'DAT1.'+btoa(JSON.stringify(G));
 function loadCode(t){try{const d=JSON.parse(atob(t.replace(/\s/g,'').replace(/^DAT1\./,'')));const ok=v=>typeof v=='number'&&isFinite(v)||typeof v=='boolean'||v&&typeof v=='object'&&Object.values(v).every(ok);if(!d||!Array.isArray(d.lv)||typeof d.t!='number'||!ok(d))return false;Object.assign(G,d);G.lv=CH.map((_,i)=>G.lv[i]||1);G.own=G.own||{};if(!CH[G.ch])G.ch=0;if(!MODES[G.mode])G.mode=0;if(!MAPS[G.map])G.map=0;save();return true}catch(e){return false}}
-function saveCode(){const note=document.createElement('b');note.textContent='코드를 복사해 메모장이나 채팅에 보관하세요';
- const area=()=>{const a=document.createElement('textarea');a.rows=4;a.style.cssText='width:100%;max-width:340px;flex:none;user-select:text';return a},out=area(),inp=area();out.readOnly=true;out.value=makeCode();inp.placeholder='불러올 코드를 여기에 붙여넣기';
- screen('저장 코드',note,out,el('📋 코드 복사',()=>{out.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}note.textContent=ok?'복사했어요!':'코드를 길게 눌러 직접 복사하세요'}),inp,el('📂 코드 불러오기',()=>{if(loadCode(inp.value))lobby();else note.textContent='코드가 올바르지 않아요'}),el('← 항구',lobby))}
 function modes(){const card=(t,d,on,f)=>{const b=el(`<b>${t}</b>${d?`<br><small>${d}</small>`:''}`,()=>{f();save();modes()});if(on)b.style.outline='4px solid #fbbf24';return b};
  screen('모드 · 맵',...MODES.map((m,i)=>card(m[0],m[1],G.mode==i,()=>G.mode=i)),...MAPS.map((m,i)=>card('🗺️ '+m[0],'',G.map==i,()=>G.map=i)),el('✅ 선택 완료',lobby))}
 function pick(){const kids=[];let last=-1;CH.map((h,i)=>i).sort((a,b)=>CH[a].r-CH[b].r).forEach(i=>{const h=CH[i],has=owned(i),L=G.lv[i],co=60*L,pp=20*L,max=L>=11;
