@@ -480,7 +480,7 @@ const stop=()=>{if(!N)return;clearInterval(N.timer);N.ref.off();N=null;window.fr
 const send=()=>{if(!N||!N.foe)return;const r=Math.round;
  N.out.set({x:r(me.x),y:r(me.y),a:me.a,ch:G.ch,map:N.map,hp:r(me.hp),max:me.max,hurt:me.hurt,inv:me.inv,guard:me.guard,taken:r(N.foe.taken||0),
   s:shots.filter(s=>s.own===me).slice(0,30).map(s=>[r(s.x),r(s.y)]).concat(lobs.map(b=>[r(b.x),r(b.y)])),
-  f:fx.filter(f=>f.r).slice(-6).map(f=>[r(f.x),r(f.y),f.r,f.a,f.half,G.ch,f.t]),at:Date.now()}).catch(e=>console.warn(e))};
+  f:fx.filter(f=>f.r&&!f.ghost).slice(-6).map(f=>[r(f.x),r(f.y),f.r,f.a,f.half,G.ch,f.t]),at:Date.now()}).catch(e=>console.warn(e))};
 const begin=p=>{const keep=[G.mode,G.map];G.mode=0;G.map=N.map;const n=N;N=null;ui.style.display='none';reset();N=n;[G.mode,G.map]=keep;
  window.friendly=true;me.x=me.sx=600;me.y=me.sy=N.host?1000:200;
  N.foe=Object.assign(unit(600,N.host?200:1000,p.max||3000,'#e5484d'),{team:1,net:1,sx:600,sy:200,star:2,alive:0});U=[me,N.foe];
