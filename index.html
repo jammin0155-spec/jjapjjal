@@ -476,52 +476,61 @@ const over0=over;over=(...a)=>{const out=over0(...a),res=a[0],r=me_();
 if(window.firebase){
 let N=null;
 const DB=()=>firebase.database(),uid=()=>firebase.auth().currentUser.uid,r=Math.round,clean=t=>String(t||'친구').replace(/[<>&"]/g,'');
-const offs=()=>G.off||{},stop=()=>{if(!N)return;clearInterval(N.timer);N.ref.off();N=null;window.friendly=false};
+const offs=()=>G.off||{},stop=()=>{if(!N)return;clearInterval(N.timer);N.ref?.off();N=null;window.friendly=false};
 let MM=null;
 const cancelMM=()=>{if(!MM)return;const m=MM;MM=null;clearInterval(m.beat);clearTimeout(m.wait);m.box.off();m.box.remove();m.q.transaction(v=>!v||v.id===m.my?null:undefined)};
 const aiGame=()=>{cancelMM();stop();ui.style.display='none';reset()};
 const find=window.find=async()=>{try{if(!firebase.auth().currentUser)return alert('먼저 Google 로그인을 해주세요.');cancelMM();stop();
- const my=uid(),md=G.mode,q=DB().ref('queue/'+md),box=DB().ref('mm/'+my),ts=firebase.database.ServerValue.TIMESTAMP;
+ const my=uid(),md=G.mode,cap=md?6:8,q=DB().ref('queue/'+md),box=DB().ref('mm/'+my),ts=firebase.database.ServerValue.TIMESTAMP;
  const off=(await DB().ref('.info/serverTimeOffset').get().catch(()=>null))?.val()||0;await box.remove();
- const m=MM={my,q,box};state='ready';const b=document.createElement('b');b.textContent=MODES[md][0]+' 상대를 찾는 중… (20초 뒤 AI전)';
- screen('매치메이킹',b,el('취소',()=>{cancelMM();stop();lobby()}));
- let other=null;await q.transaction(v=>{if(v&&v.id!==my&&Date.now()+off-v.at<15000){other=v.id;return null}other=null;return{id:my,at:ts}},undefined,false);
- if(MM!==m)return;m.wait=setTimeout(aiGame,20000);
- if(other){m.other=other;await DB().ref('mm/'+other).set(my);return}
+ const m=MM={my,q,box,ids:[]};state='ready';const b=document.createElement('b'),show=()=>b.textContent=MODES[md][0]+' 인원 모으는 중… '+(m.other?'':(m.ids.length+1)+'/'+cap);
+ let other=null;await q.transaction(v=>{if(v&&v.id!==my&&Date.now()+off-v.at<15000){other=v.id;return}other=null;return{id:my,at:ts}},undefined,false);
+ if(MM!==m)return;m.other=other;show();
+ screen('매치메이킹',b,el('취소',()=>{if(other)DB().ref('mm/'+other+'/'+my).remove();cancelMM();stop();lobby()}));
+ if(other){m.wait=setTimeout(aiGame,45000);await DB().ref('mm/'+other+'/'+my).set(true);return}
  m.beat=setInterval(()=>q.transaction(v=>!v?null:v.id===my?{id:my,at:ts}:undefined),5000);
- box.on('value',async x_=>{const id=x_.val();if(!id||MM!==m||N)return;clearInterval(m.beat);clearTimeout(m.wait);m.wait=setTimeout(aiGame,10000);
-  try{await DB().ref('matches/'+my).set({guest:id,at:ts});N={host:true,mm:1,name:'상대'};listen(my,id);await DB().ref('duels/'+id+'/'+my).set({at:ts})}catch(e){aiGame()}})
+ const go=async()=>{if(MM!==m||N)return;const ids=m.ids.slice(0,cap-1);if(!ids.length)return aiGame();
+  clearInterval(m.beat);clearTimeout(m.wait);q.transaction(v=>!v||v.id===my?null:undefined);
+  N={host:true,mm:1,ids,p:{},at:{}};m.wait=setTimeout(()=>{if(N&&Object.keys(N.p).length){cancelMM();hostStart()}else aiGame()},6000);
+  try{await DB().ref('matches/'+my).set({guests:Object.fromEntries(ids.map(i=>[i,true])),at:ts});if(!N)return;listen(my);
+   for(const id of ids)await DB().ref('duels/'+id+'/'+my).set({at:ts})}catch(e){aiGame()}};
+ m.wait=setTimeout(go,30000);
+ box.on('value',v=>{if(MM!==m||N)return;m.ids=Object.keys(v.val()||{});show();if(m.ids.length>=cap-1)go()});
 }catch(e){cancelMM();alert('매치메이킹 실패: '+(e.code||e.message));lobby()}};
 const myMax=()=>r(CH[G.ch].hp*(1+(G.lv[G.ch]-1)*.06));
 const write=o=>N.out.set({j:JSON.stringify(o),at:Date.now()}).catch(e=>console.warn(e));
 const send=()=>{if(!N||!N.live)return;const take={},eff={};
- for(const u of U)if(u.net){take[u.id]=r(u.taken||0);eff[u.id]=[r(u.kx),r(u.ky),u.sn,u.sd]}
+ for(const u of U)if(u.id!==undefined&&(u.net||u!==me)){take[u.id]=r(u.taken||0);eff[u.id]=[r(u.kx||0),r(u.ky||0),u.sn||0,u.sd||0]}
  for(const f of fx)if(!f.ghost&&!f.fid)f.fid=++N.fid;
  const o={x:r(me.x),y:r(me.y),a:me.a,ch:G.ch,hp:r(me.hp),max:me.max,hurt:me.hurt,inv:me.inv,guard:me.guard,take,eff,k:N.tick,kn:N.kn,ka:N.ka,
   s:shots.filter(s=>s.own===me&&!s.ghost).slice(0,30).map(s=>[r(s.x),r(s.y),r(s.vx),r(s.vy),s.big?1:0,s.hook?1:0]),
   l:lobs.map(b=>[r(b.sx),r(b.sy),r(b.x),r(b.y),r(b.r),b.t,b.max]),t:traps.map(t=>[r(t.x),r(t.y)]),
   f:fx.filter(f=>(f.r||f.trail||f.snap)&&!f.ghost).slice(-12)};
- if(N.host)Object.assign(o,{go:1,mode,map:N.map,team:N.pal.team,spot:[N.pal.sx,N.pal.sy],score,clock,zone,end:N.end,
-  u:U.filter(u=>u!==me&&u!==N.pal).map(u=>[u.id,r(u.x),r(u.y),u.a,r(u.hp),u.max,u.team,u.col,u.wait||0,u.star,u.inv]),
+ if(N.host)Object.assign(o,{go:1,mode,map:N.map,ids:N.slots,score,clock,zone,end:N.end,
+  u:U.filter(u=>u!==me).map(u=>[u.id,r(u.x),r(u.y),u.a,r(u.hp),u.max,u.team,u.col,u.wait||0,u.star,u.inv]),
   b:ball&&[r(ball.x),r(ball.y),ball.own?(ball.own===me?0:ball.own.id):-1],
-  bs:shots.filter(s=>!s.ghost&&s.own!==me).slice(0,40).map(s=>[r(s.x),r(s.y),s.own.col])});
+  bs:shots.filter(s=>!s.ghost&&s.own!==me).map(s=>[r(s.x),r(s.y),s.own.col]).concat(...Object.keys(N.pals).map(g=>(N.p[g].s||[]).map(q=>[q[0],q[1],N.pals[g].col]))).slice(0,60)});
  write(o)};
 const puppet=(id,X,Y,max,team,col)=>Object.assign(unit(X,Y,max,col),{id,team,net:1,kx:0,ky:0,sn:0,sd:0,star:2,alive:0,sx:X,sy:Y});
 const begin=(md,map)=>{const keep=[G.mode,G.map],n=N;G.mode=md;G.map=map;N=null;ui.style.display='none';reset();N=n;[G.mode,G.map]=keep;
- window.friendly=!N.mm;Object.assign(N,{live:1,map,fid:0,tick:0,kn:0,ka:0,seen:new Set(),k:-1,fresh:Date.now(),last:Date.now(),got:0,gx:0,gy:0,gs:0,okn:0,base:{},took:{},seenEff:{},goals:0,end:null});
- N.timer=setInterval(()=>{send();if(Date.now()-N.last>8000){stop();state='ready';alert('상대와 연결이 끊겼어요.');lobby()}},100)};
-const hostStart=()=>{begin(G.mode,G.map);cubes=[];const bots=U.filter(u=>!u.box).slice(0,6);bots.forEach((u,i)=>u.id=i);
- const saved=[G.ft,G.off];if(N.mm){G.ft=true;G.off={}}const p=N.ready,slot=bots[1],pal=puppet(1,slot.sx,slot.sy,p.max,slot.team,'#38bdf8');
- if(mode&&G.ft){const o=bots[3];[pal.team,o.team]=[o.team,pal.team];[pal.sx,o.sx]=[o.sx,pal.sx];[pal.sy,o.sy]=[o.sy,pal.sy];o.x=o.sx;o.y=o.sy;o.col='#38bdf8';pal.col='#e5484d';pal.x=pal.sx;pal.y=pal.sy}
- N.pal=pal;U=[me,pal,...bots.filter((u,i)=>i>1&&!offs()[i])];[G.ft,G.off]=saved};
-const guestStart=p=>{begin(p.mode,p.map);cubes=[];const i=p.team;
- me.team=i;[me.x,me.y]=[me.sx,me.sy]=p.spot;
- U=[me];N.pal=puppet(0,p.x,p.y,p.max,0,i?'#e5484d':'#38bdf8');U.push(N.pal);
- for(const d of p.u)if(d[0])U.push(puppet(d[0],d[1],d[2],d[5],d[6],d[7]))};
-const listen=(host,other)=>{N.out=DB().ref('matches/'+host+'/p/'+uid());N.out.onDisconnect().remove();N.ref=DB().ref('matches/'+host+'/p/'+other);
- N.ref.on('value',s=>{const v=s.val();if(!N)return;if(!v){if(N.host&&!N.live&&N.ready){N.ready=null;party()}return}
-  const p=JSON.parse(v.j||'{}');N.last=Date.now();
-  if(!N.live){if(N.host){N.ready=p;if(N.mm){cancelMM();hostStart()}else party();return}if(!p.go)return;cancelMM();guestStart(p)}
+ window.friendly=!N.mm;Object.assign(N,{live:1,map,fid:0,tick:0,kn:0,ka:0,seen:new Set(),k:-1,fresh:Date.now(),last:Date.now(),got:0,gx:0,gy:0,gs:0,okn:{},base:{},took:{},seenEff:{},goals:0,end:null});
+ N.timer=setInterval(()=>{send();if(!N.host&&Date.now()-N.last>8000){stop();state='ready';alert('상대와 연결이 끊겼어요.');lobby()}},100)};
+const hostStart=()=>{const ids=N.ids.filter(i=>N.p[i]);begin(G.mode,G.map);cubes=[];
+ const bots=U.filter(u=>!u.box).slice(0,N.mm&&!mode?8:6);bots.forEach((u,i)=>u.id=i);
+ if(!N.mm&&mode&&G.ft){const a=bots[1],o=bots[3];for(const k of['team','sx','sy','col'])[a[k],o[k]]=[o[k],a[k]];o.x=o.sx;o.y=o.sy}
+ const order=mode?[3,1,4,2,5]:[1,2,3,4,5,6,7];N.pals={};N.slots={};
+ ids.forEach((g,n)=>{const i=N.mm?order[n]:1,t=bots[i];N.slots[g]=i;bots[i]=N.pals[g]=puppet(i,t.sx,t.sy,N.p[g].max,t.team,mode?(t.team?'#e5484d':'#38bdf8'):t.col);N.at[g]=Date.now()});
+ U=[me,...bots.filter((u,i)=>i&&(u.net||N.mm||!offs()[i]))]};
+const guestStart=p=>{const id=p.ids[uid()];begin(p.mode,p.map);cubes=[];const d=p.u.find(u=>u[0]===id);
+ me.id=id;me.team=d[6];[me.x,me.y]=[me.sx,me.sy]=[d[1],d[2]];
+ N.pal=puppet(0,p.x,p.y,p.max,0,mode&&me.team?'#e5484d':'#38bdf8');U=[me,N.pal,...p.u.filter(u=>u[0]!==id).map(u=>puppet(u[0],u[1],u[2],u[5],u[6],u[7]))]};
+const listen=host=>{N.out=DB().ref('matches/'+host+'/p/'+uid());N.out.onDisconnect().remove();
+ N.ref=DB().ref('matches/'+host+'/p'+(N.host?'':'/'+host));
+ N.ref.on('value',s=>{if(!N)return;const v=s.val();
+  if(N.host){let n=0;for(const g of N.ids){const d=v&&v[g];if(!d){if(!N.live)delete N.p[g];continue}n++;if(d.at!==(N.raw||(N.raw={}))[g]){N.raw[g]=d.at;N.p[g]=JSON.parse(d.j);N.at[g]=Date.now()}}
+   if(N.live)return;N.ready=n>0;if(!N.mm)party();else if(n===N.ids.length){cancelMM();hostStart()}return}
+  if(!v)return;const p=JSON.parse(v.j||'{}');N.last=Date.now();
+  if(!N.live){if(!p.go||p.ids[uid()]===undefined)return;cancelMM();guestStart(p)}
   N.p=p},e=>alert('대전 연결 실패: '+e.code))};
 const party=window.party=()=>{if(!firebase.auth().currentUser)return alert('먼저 Google 로그인을 해주세요.');
  state='ready';const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;max-width:420px';
@@ -543,46 +552,51 @@ const invite=async()=>{try{const ids=Object.keys((await DB().ref('friends/'+uid(
  const rows=await Promise.all(ids.map(async id=>{const n=clean((await DB().ref('profiles/'+id+'/nick').get()).val());return el('👤 '+n+' 초대',()=>window.challenge(id,n))}));
  screen('친구 초대',...rows,...(rows.length?[]:[el('친구 추가하러 가기',()=>window.friendScreen())]),el('← 뒤로',party))}catch(e){alert('친구 목록을 불러오지 못했어요: '+(e.code||e.message))}};
 window.challenge=async(id,name)=>{try{stop();const my=uid(),at=firebase.database.ServerValue.TIMESTAMP;
- await DB().ref('matches/'+my).set({guest:id,at});await DB().ref('duels/'+id+'/'+my).set({at});
- N={host:true,name:clean(name)};listen(my,id);party()}catch(e){alert('초대 실패: '+(e.code||e.message))}};
+ await DB().ref('matches/'+my).set({guests:{[id]:true},at});await DB().ref('duels/'+id+'/'+my).set({at});
+ N={host:true,name:clean(name),ids:[id],p:{},at:{}};listen(my);party()}catch(e){alert('초대 실패: '+(e.code||e.message))}};
 const invited=async s=>{const id=s.key,v=s.val();await s.ref.remove();if(state=='play'||Date.now()-v.at>60000)return;
  const auto=!!MM&&MM.other===id,name=(await DB().ref('profiles/'+id+'/nick').get()).val();if(!auto&&!confirm(name+' 님이 친선전을 신청했어요. 수락할까요?'))return;
  if(!auto)cancelMM();stop();N={host:false,mm:auto?1:0};state='ready';const b=document.createElement('b');b.textContent='방장이 시작하기를 기다리는 중…';
- screen('친선 전투',b,el('나가기',()=>{if(N)N.out.remove();stop();lobby()}));listen(id,id);write({ready:1,max:myMax()})};
+ screen('친선 전투',b,el('나가기',()=>{if(N)N.out.remove();stop();lobby()}));listen(id);write({ready:1,max:myMax()})};
 let inbox;
 firebase.auth().onAuthStateChanged(u=>{if(inbox)inbox.off();stop();if(!u)return;inbox=DB().ref('duels/'+u.uid);
  for(const ev of['child_added','child_changed'])inbox.on(ev,s=>invited(s).catch(e=>console.warn(e)))});
 const finish=team=>{if(N.end!==null)return;N.end=team;const res=team<0?'draw':team===me.team?'win':'lose',mm=N.mm;state=res;touch={};send();clearInterval(N.timer);N.ref.off();N=null;if(mm)ov(res)};
 const up=update;update=dt=>{if(!N||!N.live)return up(dt);
- const p=N.p;shots=shots.filter(s=>!s.ghost);cubes=[];
- // 내가 상대에게 준 밀치기·기절 기록
- for(const u of U)if(u.net){const B=N.base[u.id];if(B){u.kx+=u.x-B[0];u.ky+=u.y-B[1];if(u.stun>Math.max(0,B[2])){u.sn++;u.sd=u.stun}}}
- if(p){const pal=N.pal,lerp=(o,X,Y)=>{if(D(X-o.x,Y-o.y)>250){o.x=X;o.y=Y}else{o.x+=(X-o.x)*.35;o.y+=(Y-o.y)*.35}};
-  lerp(pal,p.x,p.y);Object.assign(pal,{a:p.a,hp:p.hp,max:p.max,hurt:p.hurt,inv:p.inv,guard:p.guard});
-  if(!N.host)for(const d of p.u){const o=U.find(u=>u.net&&u.id===d[0]);if(o&&o!==pal){lerp(o,d[1],d[2]);[o.a,o.hp,o.max,o.team,o.col,o.wait,o.star,o.inv]=[d[3],d[4],d[5],d[6],d[7],d[8]||undefined,d[9],d[10]]}}
-  // 받은 피해·효과 적용 (방장은 AI에게도)
-  for(const u of N.host?U.filter(u=>u!==pal):[me]){const id=u===me?(N.host?0:1):u.id,d=(p.take[id]||0)-(N.took[id]||0),e=p.eff[id];
-   if(d>0){N.took[id]=p.take[id];u.hp-=d;u.hurt=0;fx.push({x:u.x,y:u.y-30,t:.7,n:d,ghost:1})}
-   if(e){const o=N.seenEff[id]||[0,0,0],dx=e[0]-o[0],dy=e[1]-o[1],n=Math.ceil(D(dx,dy)/10);for(let i=0;i<n;i++)move(u,dx/n,dy/n);
-    if(e[2]>o[2]){u.stun=e[3];u.dash=0;if(u===me)me.end=null}N.seenEff[id]=e}}
-  if(N.host){if(pal.hp<=0){if(!pal.dead){pal.dead=1;if(mode==1)score[1-pal.team]+=pal.star;pal.star=2;pal.alive=0;if(ball&&ball.own===pal)ball.own=null}}
-    else{pal.dead=0;if(mode&&(pal.alive+=dt)>15&&pal.star<7){pal.star++;pal.alive=0}}
-    if(p.kn>N.okn){N.okn=p.kn;if(ball&&ball.own===pal)kick(p.ka)}}}
- N.base={};for(const u of U)if(u.net)N.base[u.id]=[u.x,u.y,u.stun];
+ shots=shots.filter(s=>!s.ghost);cubes=[];
+ for(const u of U)if(u!==me){const B=N.base[u.id];if(B){u.kx=(u.kx||0)+u.x-B[0];u.ky=(u.ky||0)+u.y-B[1];if(u.stun>Math.max(0,B[2])){u.sn=(u.sn||0)+1;u.sd=u.stun}}}
+ const lerp=(o,X,Y)=>{if(D(X-o.x,Y-o.y)>250){o.x=X;o.y=Y}else{o.x+=(X-o.x)*.35;o.y+=(Y-o.y)*.35}};
+ const set=(o,p)=>{lerp(o,p.x,p.y);Object.assign(o,{a:p.a,hp:p.hp,max:p.max,hurt:p.hurt,inv:p.inv,guard:p.guard})};
+ // 받은 피해·밀치기·기절 적용
+ const apply=(u,key,dmg,e)=>{const d=(dmg||0)-(N.took[key]||0);if(d>0){N.took[key]=dmg;if(u.net)u.taken=(u.taken||0)+d;else u.hp-=d;u.hurt=0;fx.push({x:u.x,y:u.y-30,t:.7,n:d,ghost:1})}
+  if(!e)return;const o=N.seenEff[key]||[0,0,0],dx=e[0]-o[0],dy=e[1]-o[1];N.seenEff[key]=e;
+  if(u.net&&N.host){u.kx=(u.kx||0)+dx;u.ky=(u.ky||0)+dy}else{const n=Math.ceil(D(dx,dy)/10);for(let i=0;i<n;i++)move(u,dx/n,dy/n)}
+  if(e[2]>o[2]){u.stun=e[3];if(u.net){u.sn=(u.sn||0)+1;u.sd=e[3]}else{u.dash=0;if(u===me)me.end=null}}};
+ const views=[];
+ if(N.host){for(const g in N.pals){const pal=N.pals[g],p=N.p[g];
+   if(Date.now()-N.at[g]>8000){pal.net=0;delete N.pals[g];continue}
+   if(p.x===undefined)continue;set(pal,p);views.push([g,p,pal]);
+   for(const u of U)if(u!==pal){const id=u===me?0:u.id;apply(u,g+':'+id,p.take[id],p.eff[id])}
+   if(pal.hp<=0){if(!pal.dead){pal.dead=1;if(mode==1)score[1-pal.team]+=pal.star;pal.star=2;pal.alive=0;if(ball&&ball.own===pal)ball.own=null}}
+   else{pal.dead=0;if(mode&&(pal.alive+=dt)>15&&pal.star<7){pal.star++;pal.alive=0}}
+   if(p.kn>(N.okn[g]||0)){N.okn[g]=p.kn;if(ball&&ball.own===pal)kick(p.ka)}}}
+ else{const p=N.p;set(N.pal,p);views.push(['h',p,N.pal]);
+  for(const d of p.u){const o=U.find(u=>u.net&&u!==N.pal&&u.id===d[0]);if(o){lerp(o,d[1],d[2]);[o.a,o.hp,o.max,o.team,o.col,o.wait,o.star,o.inv]=[d[3],d[4],d[5],d[6],d[7],d[8]||undefined,d[9],d[10]]}}
+  apply(me,'me',p.take[me.id],p.eff[me.id])}
+ N.base={};for(const u of U)if(u!==me)N.base[u.id]=[u.x,u.y,u.stun];
  N.tick++;const b=ball,k=keys,L=touch.L;if(!N.host)ball=null;if(me.stun>0){keys={};delete touch.L;me.dash=0}
  up(dt);keys=k;if(!N)return;if(L&&me.stun>0)touch.L=L;if(!N.host)ball=b;
- if(N.host){const alive=U.filter(u=>!u.box&&u.hp>0);if(!mode&&alive.length<=1)finish(alive[0]?alive[0].team:-1)}
- if(!N||!p)return;
- if(!N.host){score=p.score;clock=p.clock;zone=p.zone;
-  if(ball&&p.b){const goals=score[0]+score[1];if(goals>N.goals){N.goals=goals;kickoff()}ball.x=p.b[0];ball.y=p.b[1];ball.own=p.b[2]<0?null:p.b[2]===1?me:U.find(u=>u.id===p.b[2])||null}
-  if(p.end!==null&&p.end!==undefined)return finish(p.end)}
- if(!p.ch&&p.ch!==0)return;const o=N.pal;if(p.k!==N.k){N.k=p.k;N.fresh=Date.now()}const stale=Date.now()-N.fresh>500;
- const age=Math.min(.3,(Date.now()-N.last)/1000),g={own:o,ghost:1,ch:p.ch,vx:0,vy:0,t:1,dmg:0};
- if(!stale){for(const[X,Y,vx,vy,big,hook]of p.s)shots.push({...g,x:X+vx*age,y:Y+vy*age,dx:vx,dy:vy,big,hook});
-  for(const[sx,sy,X,Y,R,t,max]of p.l)shots.push({...g,x:X,y:Y,lob:{sx,sy,r:R,k:Math.min(1,1-(t-age)/(max||1))}});
-  for(const[X,Y,col]of p.bs||[])shots.push({x:X,y:Y,vx:0,vy:0,t:1,dmg:0,ghost:1,dot:1,own:{col,team:o.team}})}
- for(const[X,Y]of p.t)shots.push({...g,x:X,y:Y,trap:1});shots.push({...g,x:o.x,y:o.y,icon:1});
- for(const f of p.f)if(!N.seen.has(f.fid)){N.seen.add(f.fid);fx.push({...f,ghost:1})}};
+ if(N.host){const alive=U.filter(u=>!u.box&&u.hp>0);if(!mode&&alive.length<=1)return finish(alive[0]?alive[0].team:-1)}
+ else{const p=N.p;score=p.score;clock=p.clock;zone=p.zone;
+  if(ball&&p.b){const goals=score[0]+score[1];if(goals>N.goals){N.goals=goals;kickoff()}ball.x=p.b[0];ball.y=p.b[1];ball.own=p.b[2]<0?null:p.b[2]===me.id?me:U.find(u=>u.id===p.b[2])||null}
+  if(p.end!==null&&p.end!==undefined)return finish(p.end);
+  for(const[X,Y,col]of p.bs||[])shots.push({x:X,y:Y,vx:0,vy:0,t:1,dmg:0,ghost:1,dot:1,own:{col,team:N.pal.team}})}
+ for(const[key,p,o]of views){const F=N.fr||(N.fr={}),f0=F[key]||(F[key]={});if(p.k!==f0.k){f0.k=p.k;f0.t=Date.now()}
+  const age=Math.min(.3,(Date.now()-f0.t)/1000),g={own:o,ghost:1,ch:p.ch,vx:0,vy:0,t:1,dmg:0};
+  if(Date.now()-f0.t<500){for(const[X,Y,vx,vy,big,hook]of p.s)shots.push({...g,x:X+vx*age,y:Y+vy*age,dx:vx,dy:vy,big,hook});
+   for(const[sx,sy,X,Y,R,t,max]of p.l)shots.push({...g,x:X,y:Y,lob:{sx,sy,r:R,k:Math.min(1,1-(t-age)/(max||1))}})}
+  for(const[X,Y]of p.t)shots.push({...g,x:X,y:Y,trap:1});shots.push({...g,x:o.x,y:o.y,icon:1});
+  for(const f of p.f)if(!N.seen.has(key+f.fid)){N.seen.add(key+f.fid);fx.push({...f,ghost:1})}}};
 const atk=attack;attack=(aim,len)=>{if(N&&N.live){if(me.stun>0||me.hp<=0)return;if(!N.host&&ball&&ball.own===me){N.kn++;N.ka=aim===undefined?Math.atan2(me.team?W-me.y:-me.y,600-me.x):aim;return}}return atk(aim,len)};
 const sk=skill;skill=(...a)=>{if(N&&N.live&&me.stun>0)return;return sk(...a)};
 window.look=s=>{if(s.dot)return circle(s.x,s.y,8,s.own.col);const[col,g]=FXS[s.ch],o=s.own;
