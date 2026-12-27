@@ -200,7 +200,7 @@ function screen(title,...kids){ui.innerHTML=`<header><span>🏆 ${G.t}</span><sp
 function lobby(){state='ready';if(CH[G.ch].r==1&&G.best>=CH[G.ch].need)G.own[G.ch]=1;const h=CH[G.ch];
  const hero=document.createElement('div');hero.className='hero';hero.innerHTML=`<i>${h.ic}</i><b>${h.n}</b><small>Lv.${G.lv[G.ch]} · ${h.d}</small>`;
  const nav=document.createElement('nav');const next=STEP[G.got];
- nav.append(el(`🧭 ${MODES[G.mode][0]} · ${MAPS[G.map][0]}`,modes),el('👥 캐릭터',pick),el('🛒 상점',()=>shop()),el('🏆 랭킹',()=>window.ranking?ranking():alert('서버에 연결하지 못했어요.')),el(window.cloudName?'☁️ '+window.cloudName()+' · 로그아웃':'☁️ Google 로그인',()=>window.account?account():alert('서버에 연결하지 못했어요. 인터넷을 확인해 주세요.')),...(window.cloudName?[el('✏️ 닉네임',()=>window.setNick()),el('🤝 친구',()=>window.friendScreen())]:[]),el(G.mute?'🔇 효과음 꺼짐':'🔊 효과음 켜짐',()=>{G.mute=!G.mute;save();lobby()}),el(`🗺️ 트로피 로드${next&&G.t>=next||CH.some((h,i)=>h.r==1&&!G.own[i]&&G.best>=h.need)?' ❗':''}`,road),el('⚔️ 출항!',()=>{ui.style.display='none';reset()}));
+ nav.append(el(`🧭 ${MODES[G.mode][0]} · ${MAPS[G.map][0]}`,modes),el('👥 캐릭터',pick),el('🛒 상점',()=>shop()),el('🏆 랭킹',()=>window.ranking?ranking():alert('서버에 연결하지 못했어요.')),el(window.cloudName?'☁️ '+window.cloudName()+' · 로그아웃':'☁️ Google 로그인',()=>window.account?account():alert('서버에 연결하지 못했어요. 인터넷을 확인해 주세요.')),...(window.cloudName?[el('✏️ 닉네임',()=>window.setNick()),el('🤝 친구',()=>window.friendScreen()),el('🎮 친선 전투',()=>window.party())]:[]),el(G.mute?'🔇 효과음 꺼짐':'🔊 효과음 켜짐',()=>{G.mute=!G.mute;save();lobby()}),el(`🗺️ 트로피 로드${next&&G.t>=next||CH.some((h,i)=>h.r==1&&!G.own[i]&&G.best>=h.need)?' ❗':''}`,road),el('⚔️ 출항!',()=>{ui.style.display='none';reset()}));
  nav.lastChild.className='go';screen('“짭”짤한 난투',hero,nav)}
 function loadCode(t){try{const d=JSON.parse(atob(t.replace(/\s/g,'').replace(/^DAT1\./,'')));const ok=v=>typeof v=='number'&&isFinite(v)||typeof v=='boolean'||v&&typeof v=='object'&&Object.values(v).every(ok);if(!d||!Array.isArray(d.lv)||typeof d.t!='number'||!ok(d))return false;Object.assign(G,d);G.lv=CH.map((_,i)=>G.lv[i]||1);G.own=G.own||{};if(!CH[G.ch])G.ch=0;if(!MODES[G.mode])G.mode=0;if(!MAPS[G.map])G.map=0;save();return true}catch(e){return false}}
 function modes(){const card=(t,d,on,f)=>{const b=el(`<b>${t}</b>${d?`<br><small>${d}</small>`:''}`,()=>{f();save();modes()});if(on)b.style.outline='4px solid #fbbf24';return b};
@@ -489,16 +489,37 @@ const begin=p=>{const keep=[G.mode,G.map];G.mode=0;G.map=N.map;const n=N;N=null;
  N.foe=Object.assign(unit(600,N.host?200:1000,p.max||3000,'#e5484d'),{team:1,net:1,sx:600,sy:200,star:2,alive:0});U=[me,N.foe];
  N.got=0;N.fid=0;N.tick=0;N.seen=new Set();N.k=-1;N.fresh=Date.now();N.px=N.py=N.sn=N.sd=N.gx=N.gy=N.gs=0;N.base=null;N.last=Date.now();N.timer=setInterval(()=>{send();if(Date.now()-N.last>8000){stop();state='ready';alert('상대와 연결이 끊겼어요.');lobby()}},100)};
 const listen=(host,other)=>{N.out=DB().ref('matches/'+host+'/p/'+uid());N.out.onDisconnect().remove();N.ref=DB().ref('matches/'+host+'/p/'+other);
- N.ref.on('value',s=>{const p=s.val();if(!N||!p)return;if(!N.foe){if(!N.host&&p.x===undefined)return;if(!N.host)N.map=p.map;begin({max:p.max})}N.p=p;N.last=Date.now()},e=>alert('대전 연결 실패: '+e.code))};
-const wait=t=>{state='ready';const b=document.createElement('b');b.textContent=t;screen('친선전',b,el('취소',()=>{stop();lobby()}))};
+ N.ref.on('value',s=>{const p=s.val();if(!N)return;if(!p){if(N.host&&!N.foe&&N.ready){N.ready=null;party()}return}if(!N.foe){if(N.host){N.ready=p;party();return}if(p.x===undefined)return;if(!N.host)N.map=p.map;begin({max:p.max})}N.p=p;N.last=Date.now()},e=>alert('대전 연결 실패: '+e.code))};
+const wait=t=>{state='ready';const b=document.createElement('b');b.textContent=t;screen('친선전',b,el('나가기',()=>{if(N&&N.out)N.out.remove();stop();lobby()}))};
+const party=window.party=()=>{if(!firebase.auth().currentUser)return alert('먼저 Google 로그인을 해주세요.');
+ state='ready';const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;max-width:420px';
+ const slot=(h,f,col)=>{const b=el(h,f);b.style.cssText='min-height:110px;margin:0;width:100%;min-width:0;background:'+col+';color:#fff';grid.append(b)};
+ slot(`<i>${CH[G.ch].ic}</i><br><b>👑 나</b><br><small>${CH[G.ch].n}</small>`,pick,'#c2410c');
+ for(let i=1;i<6;i++){if(i==1&&N&&N.host)slot(`<i>👤</i><br><b>${N.name}</b><br><small>${N.ready?'준비 완료':'초대 중…'}</small>`,()=>{if(confirm('초대를 취소할까요?')){stop();party()}},N.ready?'#15803d':'#475569');
+  else{const off=(G.off||{})[i],team=N||!G.mode?'':i<3?'우리 팀 ':'상대 팀 ';
+   const box=document.createElement('div'),a=el(`<i>${off?'🚫':'🤖'}</i><br><b>${team}${off?'빈자리':'AI'}</b><br><small>초대</small>`,invite),t=el(off?'AI 켜기':'AI 끄기',()=>{G.off={...G.off,[i]:!off};save();party()});
+   a.style.cssText='min-height:100px;margin:0;width:100%;min-width:0;color:#fff;background:'+(off?'#334155':'#1e3a5f');t.style.cssText='margin:4px 0 0;width:100%;min-width:0;font-size:13px';t.disabled=!!N;box.append(a,t);grid.append(box)}}
+ const info=document.createElement('small');info.textContent=N?'친구와는 1대1 쇼다운으로 싸워요':'친구가 없으면 AI와 연습해요';
+ screen('친선 전투',grid,info,
+  el('🧭 '+(N?'💀 1대1':MODES[G.mode][0]),()=>{if(N)return;G.mode=(G.mode+1)%MODES.length;save();party()}),
+  el('🗺️ '+MAPS[G.map][0]+' (눌러서 변경)',()=>{G.map=(G.map+1)%MAPS.length;save();party()}),
+  el([1,2,3,4,5].every(i=>(G.off||{})[i])?'🤖 AI 전부 켜기':'🚫 AI 전부 끄기',()=>{if(N)return;const v=![1,2,3,4,5].every(i=>(G.off||{})[i]);G.off={1:v,2:v,3:v,4:v,5:v};save();party()}),
+  el('▶ 플레이',play),el('← 항구',()=>{stop();lobby()}))};
+const play=()=>{if(!N){const off=G.off||{};
+  if(!G.mode&&[1,2,3,4,5].every(i=>off[i]))return alert('쇼다운은 AI가 1명 이상 필요해요.');
+  ui.style.display='none';reset();window.friendly=true;U=U.filter((u,i)=>u===me||u.box||(i<6&&!off[i]));return}
+ if(!N.ready)return alert('친구가 아직 수락하지 않았어요.');N.map=G.map;begin({max:N.ready.max})};
+const invite=async()=>{try{const ids=Object.keys((await DB().ref('friends/'+uid()).get()).val()||{});
+ const rows=await Promise.all(ids.map(async id=>{const n=String((await DB().ref('profiles/'+id+'/nick').get()).val()||'친구').replace(/[<>&"]/g,'');return el('👤 '+n+' 초대',()=>challenge(id,n))}));
+ screen('친구 초대',...rows,...(rows.length?[]:[el('친구 추가하러 가기',()=>friendScreen())]),el('← 뒤로',party))}catch(e){alert('친구 목록을 불러오지 못했어요: '+(e.code||e.message))}};
 window.challenge=async(id,name)=>{try{stop();const me_=uid(),at=firebase.database.ServerValue.TIMESTAMP;
  await DB().ref('matches/'+me_).set({guest:id,at});await DB().ref('duels/'+id+'/'+me_).set({at});
- N={host:true,map:G.map};wait(name+' 님의 수락을 기다리는 중…');listen(me_,id)}catch(e){alert('도전 실패: '+(e.code||e.message))}};
+ N={host:true,map:G.map,name:name.replace(/[<>&"]/g,'')};listen(me_,id);party()}catch(e){alert('도전 실패: '+(e.code||e.message))}};
 const invited=async s=>{const id=s.key,v=s.val();await s.ref.remove();
  if(state=='play'||Date.now()-v.at>60000)return;
  const name=(await DB().ref('profiles/'+id+'/nick').get()).val();
  if(!confirm(name+' 님이 친선전을 신청했어요. 수락할까요?'))return;
- stop();N={host:false,map:0};wait('시작하는 중…');listen(id,id);N.out.set({ready:1,max:Math.round(CH[G.ch].hp*(1+(G.lv[G.ch]-1)*.06))}).catch(e=>{stop();alert('도전이 만료됐어요.');lobby()})};
+ stop();N={host:false,map:0};wait('방장이 시작하기를 기다리는 중…');listen(id,id);N.out.set({ready:1,max:Math.round(CH[G.ch].hp*(1+(G.lv[G.ch]-1)*.06))}).catch(e=>{stop();alert('도전이 만료됐어요.');lobby()})};
 let inbox;
 firebase.auth().onAuthStateChanged(u=>{if(inbox)inbox.off();stop();if(!u)return;inbox=DB().ref('duels/'+u.uid);
  inbox.on('child_added',s=>invited(s).catch(e=>console.warn(e)));inbox.on('child_changed',s=>invited(s).catch(e=>console.warn(e)))});
@@ -530,7 +551,7 @@ window.look=s=>{const[col,g]=FXS[s.ch],o=s.own;
  if(!s.ch){circle(s.x,s.y,s.hook?12:8,s.hook?'#333':o.col);return}
  const a=Math.atan2(s.dy,s.dx);for(let j=1;j<5;j++)circle(s.x-Math.cos(a)*j*13,s.y-Math.sin(a)*j*13,(s.big?12:7)-j,col+'99');
  glyph(g,s.x,s.y,s.big?42:24,s.ch%2?performance.now()/70:a)};
-const ov=over;over=(...a)=>{if(!N||!N.foe)return ov(...a);state=a[0];touch={};send();clearInterval(N.timer);N.ref.off();N=null};
+const ov=over;over=(...a)=>{if(window.friendly&&!N){state=a[0];touch={};return}if(!N||!N.foe)return ov(...a);state=a[0];touch={};send();clearInterval(N.timer);N.ref.off();N=null};
 const rs=reset;reset=(...a)=>{stop();window.friendly=false;return rs(...a)};
 }
 </script></body></html>
