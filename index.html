@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>닻잡이 쇼다운</title>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>“짭”짤한 난투</title>
 <meta name="claude:search" content="위에서 내려다보는 난투 게임 짭짤한 난투(옛 이름 닻잡이 쇼다운). 조이스틱과 스킬 버튼으로 싸우며 캐릭터를 모으고 트로피 로드와 상점을 이용한다.">
 <meta name="claude:search" content="위에서 내려다보는 2D 난투 게임. 조이스틱으로 싸우며 필살기를 모으고 파워 큐브를 먹어 봇 7명을 쓰러뜨리고 끝까지 살아남는다. 풀숲에 숨고 독구름을 피한다.">
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#1d3b53}canvas{display:block;touch-action:none;user-select:none}#ui{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;gap:10px;overflow:auto;padding:calc(12px + env(safe-area-inset-top,0px)) 14px 24px;box-sizing:border-box;background:linear-gradient(#0c4a6e,#0e7490 60%,#b45309);color:#fff;font:16px sans-serif;text-align:center}
@@ -197,7 +197,7 @@ function screen(title,...kids){ui.innerHTML=`<header><span>🏆 ${G.t}</span><sp
 function lobby(){state='ready';if(CH[G.ch].r==1&&G.best>=CH[G.ch].need)G.own[G.ch]=1;const h=CH[G.ch];
  const hero=document.createElement('div');hero.className='hero';hero.innerHTML=`<i>${h.ic}</i><b>${h.n}</b><small>Lv.${G.lv[G.ch]} · ${h.d}</small>`;
  const nav=document.createElement('nav');const next=STEP[G.got];
- nav.append(el(`🧭 ${MODES[G.mode][0]} · ${MAPS[G.map][0]}`,modes),el('👥 캐릭터',pick),el('🛒 상점',()=>shop()),el('💾 저장 코드',()=>saveCode()),el(window.cloudName?'☁️ '+window.cloudName()+' · 로그아웃':'☁️ Google 로그인',()=>window.account?account():alert('서버에 연결하지 못했어요. 인터넷을 확인해 주세요.')),el(G.mute?'🔇 효과음 꺼짐':'🔊 효과음 켜짐',()=>{G.mute=!G.mute;save();lobby()}),el(`🗺️ 트로피 로드${next&&G.t>=next||CH.some((h,i)=>h.r==1&&!G.own[i]&&G.best>=h.need)?' ❗':''}`,road),el('⚔️ 출항!',()=>{ui.style.display='none';reset()}));
+ nav.append(el(`🧭 ${MODES[G.mode][0]} · ${MAPS[G.map][0]}`,modes),el('👥 캐릭터',pick),el('🛒 상점',()=>shop()),el('🏆 랭킹',()=>window.ranking?ranking():alert('서버에 연결하지 못했어요.')),el(window.cloudName?'☁️ '+window.cloudName()+' · 로그아웃':'☁️ Google 로그인',()=>window.account?account():alert('서버에 연결하지 못했어요. 인터넷을 확인해 주세요.')),el(G.mute?'🔇 효과음 꺼짐':'🔊 효과음 켜짐',()=>{G.mute=!G.mute;save();lobby()}),el(`🗺️ 트로피 로드${next&&G.t>=next||CH.some((h,i)=>h.r==1&&!G.own[i]&&G.best>=h.need)?' ❗':''}`,road),el('⚔️ 출항!',()=>{ui.style.display='none';reset()}));
  nav.lastChild.className='go';screen('“짭”짤한 난투',hero,nav)}
 const makeCode=()=>'DAT1.'+btoa(JSON.stringify(G));
 function loadCode(t){try{const d=JSON.parse(atob(t.replace(/\s/g,'').replace(/^DAT1\./,'')));const ok=v=>typeof v=='number'&&isFinite(v)||typeof v=='boolean'||v&&typeof v=='object'&&Object.values(v).every(ok);if(!d||!Array.isArray(d.lv)||typeof d.t!='number'||!ok(d))return false;Object.assign(G,d);G.lv=CH.map((_,i)=>G.lv[i]||1);G.own=G.own||{};if(!CH[G.ch])G.ch=0;if(!MODES[G.mode])G.mode=0;if(!MAPS[G.map])G.map=0;save();return true}catch(e){return false}}
@@ -420,5 +420,18 @@ firebase.auth().onAuthStateChanged(async u=>{user=u;ready=false;window.cloudName
    cloudPush();if(linked!=u.uid)alert('계정에 저장됐어요!')}
   catch(e){alert('계정 저장 실패: '+(e.code||e.message))}
  if(state!='play')lobby()});
+}
+
+// 랭킹 (시즌 점수는 0부터, 서버 규칙이 +8 / -3 만 허용)
+if(window.firebase){
+const me_=()=>{const u=firebase.auth().currentUser;return u&&firebase.database().ref('rank/'+u.uid)};
+const put=(r,n,v)=>r.set({n,s:v,at:firebase.database.ServerValue.TIMESTAMP});
+window.ranking=async()=>{try{const r=me_();if(!r)return alert('먼저 Google 로그인을 해주세요.');
+  if(!(await r.get()).exists()){const n=(prompt('랭킹에 보일 별명 (12자까지, 실명은 쓰지 마세요)')||'').trim().slice(0,12);if(!n)return;await put(r,n,0)}
+  const q=await firebase.database().ref('rank').orderByChild('s').limitToLast(20).get(),list=[];q.forEach(c=>{list.push({id:c.key,...c.val()})});
+  const rows=list.reverse().map((v,i)=>{const b=document.createElement('b');b.textContent=(i+1)+'위 · '+v.n+' · 🏆 '+v.s+(v.id==firebase.auth().currentUser.uid?' (나)':'');return b});
+  screen('랭킹',...rows,el('← 항구',lobby))}catch(e){alert('랭킹을 불러오지 못했어요: '+(e.code||e.message))}};
+const over0=over;over=(...a)=>{const out=over0(...a),res=a[0],r=me_();
+  if(r&&(res=='win'||res=='lose'))r.get().then(x=>{const v=x.val();if(v)return put(r,v.n,Math.max(0,v.s+(res=='win'?8:-3)))}).catch(e=>console.warn(e));return out};
 }
 </script></body></html>
