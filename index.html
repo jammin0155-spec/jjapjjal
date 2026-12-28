@@ -643,7 +643,7 @@ const panel=div('position:fixed;inset:0;z-index:7;background:#0c2a3eee;color:#ff
 const line=(t,size)=>{const d=document.createElement('div');d.textContent=t;if(size)d.style.cssText='font-size:'+size+'px;font-weight:bold';panel.append(d)};
 const button=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='width:220px;padding:12px;font-size:17px';b.onclick=f;panel.append(b)};
 const close=()=>panel.style.display='none';
-const dm=damage;damage=(u,n,by)=>{const before=u.hp-0,taken=u.taken||0;const res=dm(u,n,by);
+const dm=damage;damage=(u,n,by,np)=>{const before=u.hp-0,taken=u.taken||0;const res=dm(u,n,by,np);
  const d=Math.max(0,before-u.hp)+Math.max(0,(u.taken||0)-taken);if(by&&d>0){u.lastBy=by;u.lastT=Date.now();if(by===me&&u!==me&&!u.box)dealt+=d}return res};
 const scan=()=>{for(const u of U){if(u.box)continue;if(u.hp>0){u.gone=0;continue}if(u.gone)continue;u.gone=1;
  const by=Date.now()-u.lastT<3000?u.lastBy:null;if(by===me&&u!==me)kills++;
