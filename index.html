@@ -237,13 +237,18 @@ const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const open_=(name,n,ic)=>()=>{const list=[];for(let i=0;i<n;i++){const u=Math.random(),tier=u<.007?6:u<.022?5:u<.057?4:u<.117?3:u<.217?2:0,pool=CH.map((h,j)=>j).filter(j=>tier&&CH[j].r==tier&&!G.own[j]);
   if(pool.length){const j=pool[rnd(0,pool.length-1)];G.own[j]=1;list.push(['ch',CH[j].ic,RN[tier]+' '+CH[j].n,0,j]);continue}
   const r=Math.random(),it=r<.05?['gm','🦪','진주',2]:r<.55?['co','🪙','코인',rnd(20,60)]:['pp','💠','PP',rnd(10,30)];G[it[0]]+=it[3];list.push(it)}return[name,ic,list]};
-function shop(msg){const buy=(label,cost,cur,f)=>{const b=el(`${label}<br><small>${cur=='gm'?'🦪':'🪙'} ${cost}</small>`,()=>{if(G[cur]<cost)return;G[cur]-=cost;const m=f();save();if(Array.isArray(m)){shop();cut(...m)}else shop(m)});b.disabled=G[cur]<cost;return b};
+function shop(msg){const buy=(label,cost,cur,f)=>{const b=el(`${label}<br><small>${cur=='gm'?'🦪':cur=='pp'?'💠':'🪙'} ${cost}</small>`,()=>{if(G[cur]<cost)return;G[cur]-=cost;const m=f();save();if(Array.isArray(m)){shop();cut(...m)}else shop(m)});b.disabled=G[cur]<cost;return b};
  const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
  const h=t=>{const e=document.createElement('b');e.textContent=t;return e};
  screen('상점',h(msg||'🦪 진주는 게임을 하면 모여요'),h('재화'),
   buy('🪙 코인 200',10,'gm',()=>(G.co+=200,'코인 200개를 샀어요')),
   buy('💠 PP 100',10,'gm',()=>(G.pp+=100,'PP 100개를 샀어요')),
   buy('💠 PP 40',100,'co',()=>(G.pp+=40,'PP 40개를 샀어요')),
+  h('진주 구매'),
+  buy('🦪 진주 10',400,'co',()=>(G.gm+=10,'진주 10개를 샀어요')),
+  buy('🦪 진주 50',1800,'co',()=>(G.gm+=50,'진주 50개를 샀어요')),
+  buy('🦪 진주 10',200,'pp',()=>(G.gm+=10,'진주 10개를 샀어요')),
+  buy('🦪 진주 50',900,'pp',()=>(G.gm+=50,'진주 50개를 샀어요')),
   h('닻상자 (한 칸마다 코인 50% · PP 45% · 진주 5% · 캐릭터: 희귀 10%, 초희귀 6%, 영웅 3.5%, 신화 1.5%, 전설 0.7%)'),
   buy('📦 닻상자 · 1칸',10,'gm',open_('닻상자',1,'📦')),
   buy('🧰 대형닻상자 · 3칸',28,'gm',open_('대형닻상자',3,'🧰')),
@@ -382,7 +387,7 @@ c.onpointermove=e=>{for(const k in touch){const t=touch[k];if(t.id!=e.pointerId)
 c.onpointerup=c.onpointercancel=e=>{for(const k in touch)if(touch[k].id==e.pointerId){const t=touch[k];delete touch[k];if(k=='S'&&e.type=='pointerup'){if(D(t.dx,t.dy)>.35)skill(t.k,Math.atan2(t.dy,t.dx),D(t.dx,t.dy));else if(!t.moved)skill(t.k)}if(k=='R'&&e.type=='pointerup')if(D(t.dx,t.dy)>.35)attack(Math.atan2(t.dy,t.dx),D(t.dx,t.dy));else if(!t.moved)attack()}};
 onkeydown=e=>{const k=e.code.replace('Key','').toLowerCase();keys[k]=1;if(k=='space')attack();if(k=='e')skill(4);const n=e.key-1;if(n>=0&&n<4)skill(n)};onkeyup=e=>delete keys[e.code.replace('Key','').toLowerCase()];
 reset();lobby();let last=performance.now();
-(function loop(now){const dt=Math.min(.05,((now||last)-last)/1000);last=now||last;requestAnimationFrame(loop);try{if(state=='play')update(dt);draw()}catch(e){console.error(e);let d=document.getElementById('err');if(!d){d=document.createElement('div');d.id='err';d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:9;background:#900;color:#fff;font:12px sans-serif;padding:4px;max-width:70%';document.body.append(d)}d.textContent='v8 오류: '+e.message}})();
+(function loop(now){const dt=Math.min(.05,((now||last)-last)/1000);last=now||last;requestAnimationFrame(loop);try{if(state=='play')update(dt);draw()}catch(e){console.error(e);let d=document.getElementById('err');if(!d){d=document.createElement('div');d.id='err';d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:9;background:#900;color:#fff;font:12px sans-serif;padding:4px;max-width:70%';document.body.append(d)}d.textContent='v9 오류: '+e.message}})();
 
 // 효과음
 let AC,NB,lastHurt=0,lastTick=0;
@@ -765,7 +770,7 @@ window.tutorial=()=>{G.tut=true;save();const md=G.mode;G.mode=0;ui.style.display
   else if(step==2&&me.cd.some(v=>v>0)){step=3;me.sp=1}
   else if(step==3&&me.sp<1)step=4;
   dummy.hp=dummy.max;me.hp=me.max;text.textContent=steps[step]},100)};
-</script></body>"position:fixed;right:4px;top:env(safe-area-inset-top,0px);z-index:9;color:#fff8;font:11px sans-serif;pointer-events:none">v8</div><script>
+</script></body>"position:fixed;right:4px;top:env(safe-area-inset-top,0px);z-index:9;color:#fff8;font:11px sans-serif;pointer-events:none">v9</div><script>
 if(window.THREE)try{
 const T=THREE,R=new T.WebGLRenderer({antialias:true});R.domElement.style.cssText='position:fixed;left:0;top:0;z-index:-1';document.body.append(R.domElement);R.setPixelRatio(Math.min(2,devicePixelRatio));R.setClearColor('#1d3b53');
 const lit=s=>{s.add(new T.HemisphereLight(0xffffff,0x555577,.9));const l=new T.DirectionalLight(0xffffff,.6);l.position.set(-1,2,1);s.add(l);return s};
