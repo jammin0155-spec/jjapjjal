@@ -1208,4 +1208,114 @@ let watch;firebase.auth().onAuthStateChanged(async u=>{window.clubNew=0;if(watch
    if(window.clubNew&&state!='play'&&ui.textContent.includes('출항'))lobby()},()=>{})}catch(e){console.warn(e)}});
 }
 if(state=='ready'&&ui.style.display!='none')lobby();
+</script><script>
+// ===== 첫 실행 흐름 · 연습 매치 · 결과 · 로비 · 캐릭터창 =====
+(()=>{
+const css=document.createElement('style');css.textContent=`
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:420px}.g2 button{margin:0}
+.play{background:#fde047!important;font-size:24px!important;border-bottom-color:#a16207!important}
+.big{font-size:96px;line-height:1.2}
+.team{display:flex;gap:6px;justify-content:center;width:100%;max-width:420px;padding:10px;border-radius:12px;box-sizing:border-box}
+.team div{flex:1;font-size:12px}.team i{display:block;font:40px serif}`;document.head.append(css);
+const add=(tag,html,cls)=>{const e=document.createElement(tag);e.innerHTML=html;if(cls)e.className=cls;return e};
+const grid=(...k)=>{const g=add('div','','g2');g.append(...k);return g};
+
+// 닉네임
+const nickScreen=next=>{state='ready';const i=add('input','');i.maxLength=10;i.placeholder='2~10자';i.value=window.myNick||G.nick||'';
+ i.style.cssText='font-size:18px;padding:12px;border-radius:10px;border:0;width:100%;max-width:340px';
+ screen('어떻게 부를까요?',add('small','실명은 쓰지 마세요'),i,el('확인',()=>{const n=i.value.trim();
+  if(!/^[가-힣a-zA-Z0-9_]{2,10}$/.test(n))return alert('한글·영문·숫자·_ 2~10자로 입력해 주세요.');
+  G.nick=n;save();if(!window.cloudName)window.myNick=n;next()}))};
+
+// 연습 매치 (진주 쟁탈전)
+let practice=false;
+const startMatch=demo=>{const md=G.mode;G.mode=3;ui.style.display='none';reset();G.mode=md;practice=true;window.friendly=true;
+ U.forEach(u=>{if(u!==me&&u.team!==me.team)u.dm*=.5});
+ if(demo){const run=me;setTimeout(()=>{if(me===run&&state=='play')me.gem=10},600)}};
+const intro=()=>{state='ready';screen('🦪 진주 쟁탈전',add('b','3 대 3 연습 매치'),
+ add('p','가운데에서 나오는 진주를 모으세요.<br>우리 팀이 10개 이상이고 상대보다 많으면 15초 카운트다운!<br>쓰러지면 진주를 떨어뜨려요.'),
+ el('▶ 시작',()=>startMatch(),),el('← 항구',lobby))};
+
+// 승리 · 패배
+const result=(res,sample)=>{const win=res=='win',mine=sample?0:me.team;
+ const row=t=>{const d=add('div','','team');d.style.background=t==mine?'#1d4ed8':'#991b1b';
+  (sample?[0,1,2].map(n=>({ch:(G.ch+n+t*3)%CH.length,me:!t&&!n})):U.filter(u=>!u.box&&u.team===t).map(u=>({ch:u===me?G.ch:u.ch,me:u===me,u})))
+  .forEach(p=>{const c=CH[p.ch]||CH[0];d.append(add('div',`<i>${c.ic}</i><b>${p.me?(window.myNick||'나'):'봇'}</b><br>${c.n}`))});return d};
+ screen(win?'🏆 승리!':res=='draw'?'무승부':'💧 패배',row(mine),row(1-mine),el('나가기',lobby))};
+const over1=over;over=(...a)=>{const p=practice&&state=='play';const out=over1(...a);if(p){practice=false;setTimeout(()=>result(a[0]),1500)}return out};
+
+// 튜토리얼
+window.tutorial=()=>{G.tut=true;save();practice=false;const md=G.mode;G.mode=0;ui.style.display='none';reset();G.mode=md;window.friendly=true;
+ const run=me,sx=me.x,sy=me.y;
+ const bots=[-90,0,90].map(dx=>Object.assign(unit(sx+dx,sy-190,50000,'#94a3b8'),{team:1,stun:1e9,sx:sx+dx,sy:sy-190,alive:0,star:0}));U=[me,...bots];cubes=[];
+ const tip=add('div',''),text=add('div',''),skip=add('button','건너뛰기');
+ tip.style.cssText='position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 110px);z-index:6;background:#fff;color:#0c2d3f;padding:10px;border-radius:14px;font:bold 15px sans-serif;text-align:center';
+ tip.append(text,skip);skip.style.cssText='width:auto;padding:4px 12px;margin-top:6px;font-size:12px';document.body.append(tip);
+ const say=['안녕! 왼쪽 화면을 끌어서 움직여 봐','연습 로봇이야! 공격 버튼을 끌어 조준하고 놓아','좋아! 이번엔 공격 버튼을 톡 눌러 봐','필살기가 찼어! 필살기 버튼을 써 봐'];
+ let step=0,hits=0,wait=0;
+ const done=()=>{clearInterval(timer);tip.remove();state='ready';nickScreen(intro)};
+ skip.onclick=done;
+ const timer=setInterval(()=>{if(me!==run||state!='play'){clearInterval(timer);return tip.remove()}zone=9999;me.hp=me.max;
+  const hit=bots.some(b=>b.hp<b.max);bots.forEach(b=>b.hp=b.max);if(hit)hits++;
+  if(wait&&Date.now()<wait)return;wait=0;
+  const ok=step==0?D(me.x-sx,me.y-sy)>120:step<3?hits>0:me.sp<1;
+  if(ok){step++;hits=0;wait=Date.now()+900;if(step==3)me.sp=1;if(step==4)return done();text.textContent='잘했어! 👍';return}
+  text.textContent=`${CH[G.ch].ic} ${say[step]}`},100)};
+
+// 캐릭터창
+const st=document.createElement('style');st.textContent=`
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:420px}
+.cards button{margin:0;padding:6px;color:#fff;min-width:0;text-shadow:0 1px 3px #000}
+.stage{width:200px;height:200px;border-radius:50%;background:radial-gradient(#a5f3fc,#0ea5e900 70%);animation:bob 2s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-8px)}}
+.stat{width:100%;max-width:340px;background:#082f49;border-radius:12px;padding:10px;box-sizing:border-box;text-align:left;line-height:1.8}
+.split{display:flex;gap:8px;width:100%;max-width:420px}.thumbs{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start;width:45%}
+.thumbs button{margin:0;padding:4px;font-size:11px;min-width:0}.thumbs img{width:100%}.view{width:55%}.view img{width:100%}`;document.head.append(st);
+const face=(i,s,size)=>window.skinPic?`<img src="${window.skinPic(i,s)}" style="width:${size};height:${size}">`:`<span style="font-size:48px">${CH[i].ic}</span>`;
+// 강화: 캐릭터 화면과 스킨 화면에서 함께 사용
+const upBtn=(i,after)=>{const L=G.lv[i],co=60*L,pp=20*L,max=L>=11,has=owned(i);
+ const b=el(!has?'🔒 강화 불가':max?'최대 레벨':`⬆️ Lv.${L+1} 강화<br><small>🪙 ${co} · 💠 ${pp}</small>`,()=>{
+  if(!owned(i)||G.lv[i]>=11||G.co<co||G.pp<pp)return;G.co-=co;G.pp-=pp;G.lv[i]++;save();after()});
+ b.disabled=!has||max||G.co<co||G.pp<pp;return b};
+const info=i=>{state='ready';const h=CH[i],has=owned(i),L=G.lv[i],names=(h.sk||[]).map(v=>v&&v[0]).filter(v=>typeof v=='string');
+ screen(h.n,add('div',face(i,mySkin(i),'200px'),'stage'),
+  add('div',`${h.d}<br>⚡ 레벨 ${L} / 11<br>❤️ 체력 ${Math.round(h.hp*(1+(L-1)*.06))}<br>🎯 ${names.join(' · ')||'기본 기술'}`,'stat'),
+  el(has?'✅ 선택':'🔒 아직 없어요',()=>{if(!has)return;G.ch=i;save();lobby()}),
+  grid(el('👕 스킨',()=>window.skinScreen(i)),upBtn(i,()=>info(i))),el('← 목록',chars))};
+const chars=()=>{state='ready';
+ const card=i=>{const h=CH[i];const c=el(`${face(i,mySkin(i),'100px')}<br>${h.n}<br><small>${owned(i)?'Lv.'+G.lv[i]:'🔒 잠김'}</small>`,()=>info(i));c.style.background=RC[h.r]||'#2563eb';c.style.filter=owned(i)?'':'grayscale(.8)';return c};
+ const parts=[];
+ for(const[title,has]of[['보유 캐릭터',true],['미보유 캐릭터',false]]){
+  const list=CH.map((h,i)=>i).filter(i=>!!owned(i)==has).sort((a,b)=>CH[a].r-CH[b].r);if(!list.length)continue;
+  parts.push(add('h2',`${title} (${list.length})`));
+  for(const r of new Set(list.map(i=>CH[i].r))){const t=add('b',RN[r]);t.style.color=RC[r];const box=add('div','','cards');box.append(...list.filter(i=>CH[i].r===r).map(card));parts.push(t,box)}}
+ screen(`캐릭터 ${CH.filter((h,i)=>owned(i)).length}/${CH.length}`,el('← 항구',lobby),...parts)};
+
+// 스킨 고르는 창: s 는 미리보기 중인 스킨
+const skins=(i,s=mySkin(i))=>{state='ready';const name=n=>n?skinDef(i,n).n:'기본',has=n=>!n||hasSkin(i,n),
+  thumbs=add('div','','thumbs'),view=add('div','','view'),split=add('div','','split');
+ [0,1,2,3].forEach(n=>{const t=el(`${face(i,n,'70px')}<br>${mySkin(i)==n?'✅ ':''}${name(n)}<br>${has(n)?'':'🦪 '+SKIN_PRICE[n]}`,()=>skins(i,n));
+  t.style.outline=n==s?'4px solid #fde047':'';thumbs.append(t)});
+ const act=el(mySkin(i)==s?'착용 중':has(s)?'착용하기':'🦪 '+SKIN_PRICE[s]+' 구매',()=>{
+  if(!has(s)){if(G.gm<SKIN_PRICE[s])return alert('진주가 모자라요.');if(!confirm(name(s)+' 스킨을 살까요?'))return;G.gm-=SKIN_PRICE[s];(G.skins=G.skins||{})[i*10+s]=1}
+  (G.skin=G.skin||{})[i]=s;save();skins(i,s)});act.classList.add('play');act.disabled=mySkin(i)==s;
+ view.append(add('div',face(i,s,'100%'),'stage'),add('p',`<b>${name(s)}</b><br><small style="color:${SKIN_COL[s]||'#fff'}">${SKIN_TIER[s]||'원래 모습'}</small>`),act);
+ view.firstChild.style.cssText='width:100%;height:auto;aspect-ratio:1';
+ split.append(thumbs,view);screen(CH[i].n+' 스킨',split,upBtn(i,()=>skins(i,s)),el('← 캐릭터',()=>info(i)))};
+window.skinScreen=i=>skins(i);
+
+// 로비: 원래 버튼을 다시 배치
+const lobby0=lobby;lobby=()=>{practice=false;lobby0();if(!window.cloudName&&G.nick)window.myNick=G.nick;
+ const nav=ui.querySelector('nav'),bs=nav?[...nav.querySelectorAll('button')]:[],play=bs.find(b=>/플레이|출항|시작|▶/.test(b.textContent));
+ const hero=ui.querySelector('.hero');if(hero){const n=add('b','');n.textContent=window.myNick||G.nick||'';hero.prepend(n);hero.style.cursor='pointer';hero.onclick=()=>info(G.ch)}
+ const rest=bs.filter(b=>b!==play&&!/캐릭터|튜토리얼/.test(b.textContent)),mode=rest.find(b=>/🧭/.test(b.textContent));
+ const more=grid(...rest.filter(b=>b!==mode),el('✏️ 닉네임',()=>window.cloudName?window.setNick():nickScreen(lobby)),);
+ more.style.display='none';
+ const main=grid(el('👥 캐릭터창',chars),el('🦪 연습 매치',intro));
+ const toggle=el('☰ 메뉴 더보기',()=>more.style.display=more.style.display=='none'?'grid':'none');
+ nav?.remove();ui.append(main,toggle,more,...[mode,play].filter(Boolean));
+ if(play)play.classList.add('play')};
+
+if(state=='ready'){if(!G.tut&&!G.best)window.tutorial();else lobby()}
+})();
 </script></body></html>
