@@ -223,7 +223,7 @@ function lobby(){state='ready';if(CH[G.ch].r==1&&G.best>=CH[G.ch].need)G.own[G.c
  const nav=document.createElement('nav');const next=STEP[G.got];
  nav.append(el(`🧭 ${MODES[G.mode][0]} · ${MAPS[G.map][0]}`,modes),el('👥 캐릭터',pick),el('🛒 상점',()=>shop()),el('🎫 짭패스'+(window.passReady&&passReady()?' ❗':''),()=>window.passScreen&&passScreen()),el('🛡️ 클럽'+(window.clubNew?' 🔴':''),()=>window.clubScreen?clubScreen():alert('서버에 연결하지 못했어요.')),el('🏆 랭킹',()=>window.ranking?ranking():alert('서버에 연결하지 못했어요.')),el(window.cloudName?'☁️ '+window.cloudName()+' · 로그아웃':'☁️ Google 로그인',()=>window.account?account():alert('서버에 연결하지 못했어요. 인터넷을 확인해 주세요.')),...(window.cloudName?[el('✏️ 닉네임',()=>window.setNick()),el('📬 수신함'+(window.mailCount?' 🔴 '+window.mailCount:''),()=>window.mailbox()),el('🤝 친구',()=>window.friendScreen()),el('📊 프로필',()=>window.profile()),el('🎮 친선 전투',()=>window.party())]:[]),el('📘 튜토리얼',()=>window.tutorial()),el('📜 전투 기록',()=>window.history_()),...(window.isAdmin?[el('⌨️ 명령어',()=>window.cmd())]:[]),el(G.mute?'🔇 효과음 꺼짐':'🔊 효과음 켜짐',()=>{G.mute=!G.mute;save();lobby()}),el(`🗺️ 트로피 로드${next&&G.t>=next||CH.some((h,i)=>h.r==1&&!G.own[i]&&G.best>=h.need)?' ❗':''}`,road),el('⚔️ 출항!',()=>{if(!G.tut)return window.tutorial();if(window.find&&window.cloudName)return window.find();ui.style.display='none';reset()}));
  nav.lastChild.className='go';screen('“짭”짤한 난투',hero,nav)}
-function loadCode(t){try{const d=JSON.parse(atob(t.replace(/\s/g,'').replace(/^DAT1\./,'')));const ok=v=>typeof v=='number'&&isFinite(v)||typeof v=='boolean'||v&&typeof v=='object'&&Object.values(v).every(ok);if(!d||!Array.isArray(d.lv)||typeof d.t!='number'||!ok(d))return false;Object.assign(G,d);G.lv=CH.map((_,i)=>G.lv[i]||1);G.own=G.own||{};if(!CH[G.ch])G.ch=0;if(!MODES[G.mode])G.mode=0;if(!MAPS[G.map])G.map=0;save();return true}catch(e){return false}}
+function loadCode(t){try{const d=JSON.parse(decodeURIComponent(escape(atob(t.replace(/\s/g,'').replace(/^DAT1\./,'')))));const ok=v=>typeof v=='number'&&isFinite(v)||typeof v=='boolean'||v&&typeof v=='object'&&Object.values(v).every(ok);if(!d||!Array.isArray(d.lv)||typeof d.t!='number'||!ok({...d,nick:0}))return false;if('nick'in d&&!/^[가-힣a-zA-Z0-9_]{2,10}$/.test(d.nick))delete d.nick;Object.assign(G,d);G.lv=CH.map((_,i)=>G.lv[i]||1);G.own=G.own||{};if(!CH[G.ch])G.ch=0;if(!MODES[G.mode])G.mode=0;if(!MAPS[G.map])G.map=0;save();return true}catch(e){return false}}
 function modes(){const card=(t,d,on,f)=>{const b=el(`<b>${t}</b>${d?`<br><small>${d}</small>`:''}`,()=>{f();save();modes()});if(on)b.style.outline='4px solid #fbbf24';return b};
  screen('모드 · 맵',...MODES.map((m,i)=>card(m[0],m[1],G.mode==i,()=>G.mode=i)),...MAPS.map((m,i)=>card('🗺️ '+m[0],'',G.map==i,()=>G.map=i)),el('✅ 선택 완료',lobby))}
 function pick(){const kids=[];let last=-1;CH.map((h,i)=>i).sort((a,b)=>CH[a].r-CH[b].r).forEach(i=>{const h=CH[i],has=owned(i),L=G.lv[i],co=60*L,pp=20*L,max=L>=11;
@@ -270,7 +270,7 @@ function cut(name,ic,list){const o=document.createElement('div');o.id='cut';let 
  const skinHero=(j,n)=>{tone('sawtooth',150,900,1.5,.08);const h=CH[j],d=SKINS[j][n-1],col=SKIN_COL[n],bg=`radial-gradient(circle,${col}aa,#06263a 75%),#06263a`,
    face=size=>window.skinPic?`<img src="${window.skinPic(j,n)}" style="width:${size}px;height:${size}px">`:h.ic;
   o.style.background=bg;o.innerHTML=`<div class="ray"></div><div class="sil">${face(190)}</div>`;
-  setTimeout(()=>{fx_char([0,3,4,6][n]);o.innerHTML=`<div class="ray"></div><section><div class="pop${n==3?' rare':''}">${face(150)}</div><p style="border-color:${col}"><em style="color:${col}">${SKIN_TIER[n]} 스킨</em><b>${d.n}</b><span>${h.n}${owned(j)?'':' · 캐릭터를 얻으면 착용 가능'}<br>${['','색 변경','색 · 장식 · 무기','색 · 장식 · 무기 · 오라 · 공격 이펙트'][n]}</span></p></section><small>눌러서 계속</small>`},1600)};
+  setTimeout(()=>{fx_char([0,3,4,6][n]);o.innerHTML=`<div class="ray"></div><section><div class="pop${n==3?' rare':''}">${face(150)}</div><p style="border-color:${col}"><em style="color:${col}">${SKIN_TIER[n]} 스킨</em><b>${d.n}</b><span>${h.n}${owned(j)?'':' · 캐릭터를 얻으면 착용 가능'}<br>${['','색 변경','색 · 장식 · 무기','색 · 장식 · 무기 · 오라 · 공격 이펙트','전용 외형 · 오라 · 전용 공격 이펙트'][n]}</span></p></section><small>눌러서 계속</small>`},1600)};
  const show=(icon,big,small,cls)=>{fx_box(icon,cls);o.style.background='';o.innerHTML=`<div class="ray"></div><div class="${cls}">${icon}</div><b>${big}</b><small>${small}</small>`};
  show(ic,name,'눌러서 열기','drop');
  o.onclick=()=>{const now=performance.now();if(now<wait)return;i++;
@@ -399,7 +399,7 @@ c.onpointermove=e=>{for(const k in touch){const t=touch[k];if(t.id!=e.pointerId)
 c.onpointerup=c.onpointercancel=e=>{for(const k in touch)if(touch[k].id==e.pointerId){const t=touch[k];delete touch[k];if(k=='S'&&e.type=='pointerup'){if(D(t.dx,t.dy)>.35)skill(t.k,Math.atan2(t.dy,t.dx),D(t.dx,t.dy));else if(!t.moved)skill(t.k)}if(k=='R'&&e.type=='pointerup')if(D(t.dx,t.dy)>.35)attack(Math.atan2(t.dy,t.dx),D(t.dx,t.dy));else if(!t.moved)attack()}};
 onkeydown=e=>{const k=e.code.replace('Key','').toLowerCase();keys[k]=1;if(k=='space')attack();if(k=='e')skill(4);const n=e.key-1;if(n>=0&&n<4)skill(n)};onkeyup=e=>delete keys[e.code.replace('Key','').toLowerCase()];
 reset();lobby();let last=performance.now();
-(function loop(now){const dt=Math.min(.05,((now||last)-last)/1000);last=now||last;requestAnimationFrame(loop);try{if(state=='play')update(dt);draw()}catch(e){console.error(e);let d=document.getElementById('err');if(!d){d=document.createElement('div');d.id='err';d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:9;background:#900;color:#fff;font:12px sans-serif;padding:4px;max-width:70%';document.body.append(d)}d.textContent='v18 오류: '+e.message}})();
+(function loop(now){const dt=Math.min(.05,((now||last)-last)/1000);last=now||last;requestAnimationFrame(loop);try{if(state=='play')update(dt);draw()}catch(e){console.error(e);let d=document.getElementById('err');if(!d){d=document.createElement('div');d.id='err';d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:9;background:#900;color:#fff;font:12px sans-serif;padding:4px;max-width:70%';document.body.append(d)}d.textContent='v19 오류: '+e.message}})();
 
 // 효과음
 let AC,NB,lastHurt=0,lastTick=0;
@@ -471,7 +471,7 @@ firebase.auth().onAuthStateChanged(async u=>{user=u;ready=false;window.myNick=nu
  if(u)try{const v=(await ref().get()).val();let linked;try{linked=localStorage.getItem('abrawl_uid')}catch(e){}
    if(v&&v.s&&(linked!=u.uid||v.at>(G.at||0))){const d=JSON.parse(v.s);
      if(linked!=u.uid&&!confirm('계정 기록(🏆 '+d.t+')을 불러올까요?\n이 기기 기록(🏆 '+G.t+')은 바뀌어요.'))return firebase.auth().signOut();
-     if(!loadCode('DAT1.'+btoa(v.s)))throw new Error('bad save')}
+     if(!loadCode('DAT1.'+btoa(unescape(encodeURIComponent(v.s)))))throw new Error('bad save')}
    ready=true;try{localStorage.setItem('abrawl_uid',u.uid)}catch(e){}
    cloudPush();if(linked!=u.uid)alert('계정에 저장됐어요!')}
   catch(e){alert('계정 저장 실패: '+(e.code||e.message))}
@@ -718,7 +718,7 @@ const result=r=>{const cut=cutscene(r),from=startT,to=G.t;saveLog(r);const frien
    const k=Math.min(1,Math.max(0,(now-t0-300)/1500)),v=Math.round(from+(to-from)*(1-(1-k)**3)),d=v-from;
    el_.textContent='🏆 '+v+(d?' ('+(d>0?'+':'')+d+')':'');el_.style.color=to>from?'#fde047':to<from?'#fca5a5':'#fff';el_.style.transform='scale('+(1+.25*Math.sin(Math.PI*k))+')';
    if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
- line(note);
+ line(note);if(window.practiceMatch===me)return;
  button('🔁 한 판 더',()=>{close();lobby();if(friendly)return window.party();if(!G.tut)return window.tutorial();if(window.find&&window.cloudName)return window.find();ui.style.display='none';reset()});
  button('← 로비',()=>{close();lobby()});panel.style.display='flex'};
 window.scan=scan;
@@ -782,7 +782,7 @@ window.tutorial=()=>{G.tut=true;save();const md=G.mode;G.mode=0;ui.style.display
   else if(step==2&&me.cd.some(v=>v>0)){step=3;me.sp=1}
   else if(step==3&&me.sp<1)step=4;
   dummy.hp=dummy.max;me.hp=me.max;text.textContent=steps[step]},100)};
-</script><div style="position:fixed;right:4px;top:env(safe-area-inset-top,0px);z-index:9;color:#fff8;font:11px sans-serif;pointer-events:none">v18</div><script>
+</script><div style="position:fixed;right:4px;top:env(safe-area-inset-top,0px);z-index:9;color:#fff8;font:11px sans-serif;pointer-events:none">v19</div><script>
 // 스킨: [희귀이름,색] / [영웅이름,색,장식,무기] / [전설이름,색,장식,무기,이펙트색,이펙트글자]
 const SKIN_ROWS=[
 ['산호 닻잡이#fb7185','심해 잠수부#0ea5e9 pads,tank disc','황금 해적왕#fbbf24 crown,cape trident #fde047 👑'],
@@ -1040,7 +1040,7 @@ const s0=skill;skill=(...v)=>{const sp=me&&me.sp,cd=me&&String(me.cd),r=s0(...v)
 </script><script>
 // 관리자 명령어: /주기 닉네임 코인|PP|진주 수량
 if(window.firebase){const KEY={'코인':'co','pp':'pp','PP':'pp','진주':'gm'};let inbox,mails={},busy=false;
-const TIER={'희귀':1,'영웅':2,'전설':3},flat=t=>t.replace(/\s/g,'');
+const TIER={'희귀':1,'영웅':2,'전설':3,'특별':4},flat=t=>t.replace(/\s/g,'');
 const findCh=name=>CH.findIndex(h=>flat(h.n)===flat(name));
 // '닉네임 종류 ...' 를 {k,n,label} 로 바꿈
 const parse=t=>{const m=t.match(/^\/주기\s+([가-힣a-zA-Z0-9_]{2,10})\s+(\S+)(?:\s+(.+))?$/);if(!m)return;
@@ -1049,9 +1049,9 @@ const parse=t=>{const m=t.match(/^\/주기\s+([가-힣a-zA-Z0-9_]{2,10})\s+(\S+)
  if(type==='골든')return rest?null:{nick,k:'gold',n:1,label:'골든 짭패스'};
  if(type.toLowerCase()==='xp')return num?{nick,k:'xp',n:num,label:'짭패스 XP '+num}:null;
  if(type==='캐릭터'){const ch=findCh(rest);return ch>=0&&CH[ch].r?{nick,k:'char',n:ch+1,label:'캐릭터 '+CH[ch].n}:null}
- if(type==='스킨'){const w=rest.trim().split(/\s+/),tier=TIER[w.pop()],ch=findCh(w.join(''));return tier&&ch>=0?{nick,k:'skin',n:ch*10+tier,label:CH[ch].n+' '+SKIN_TIER[tier]+' 스킨'}:null}};
-window.cmd=async()=>{const t=(prompt('명령어\n/주기 닉네임 코인|PP|진주 수량\n/주기 닉네임 골든\n/주기 닉네임 xp 수량\n/주기 닉네임 캐릭터 이름\n/주기 닉네임 스킨 이름 희귀|영웅|전설')||'').trim();if(!t)return;
- const g=parse(t);if(!g)return alert('형식이 달라요.\n예: /주기 친구닉네임 골든\n/주기 친구닉네임 xp 500\n/주기 친구닉네임 캐릭터 게 장군\n/주기 친구닉네임 스킨 닻잡이 전설\n(기본 캐릭터는 줄 필요가 없어요)');
+ if(type==='스킨'){const w=rest.trim().split(/\s+/),tier=TIER[w.pop()],ch=findCh(w.join(''));return tier&&ch>=0&&skinDef(ch,tier)?{nick,k:'skin',n:ch*10+tier,label:CH[ch].n+' '+SKIN_TIER[tier]+' 스킨'}:null}};
+window.cmd=async()=>{const t=(prompt('명령어\n/주기 닉네임 코인|PP|진주 수량\n/주기 닉네임 골든\n/주기 닉네임 xp 수량\n/주기 닉네임 캐릭터 이름\n/주기 닉네임 스킨 이름 희귀|영웅|전설|특별')||'').trim();if(!t)return;
+ const g=parse(t);if(!g)return alert('형식이 달라요.\n예: /주기 친구닉네임 골든\n/주기 친구닉네임 xp 500\n/주기 친구닉네임 캐릭터 게 장군\n/주기 친구닉네임 스킨 닻잡이 전설\n/주기 친구닉네임 스킨 갈매기 특별\n(기본 캐릭터는 줄 필요가 없어요)');
  try{const db=firebase.database(),id=(await db.ref('nicks/'+g.nick).get()).val();if(!id)return alert('그런 닉네임이 없어요.');
   await db.ref('gifts/'+id).push({k:g.k,n:g.n});alert(g.nick+' 님에게 '+g.label+' 보냈어요.')}catch(e){alert('보내지 못했어요: '+(e.code||e.message))}};
 firebase.auth().onAuthStateChanged(u=>{window.isAdmin=false;if(inbox)inbox.off();if(!u)return;const db=firebase.database();
@@ -1174,7 +1174,7 @@ window.passReady=()=>{const p=pass(),got=Math.floor(p.xp/STEP_XP);for(let n=1;n<
 const skinCut=(ch,s)=>['새 스킨','👕',[['sk','👕',SKINS[ch][s-1].n,0,ch,s]]];
 window.skinScreen=ch=>{const rows=[0,1,2,3].map(s=>{const d=skinDef(ch,s),has=!s||hasSkin(ch,s),on=mySkin(ch)===s,box=document.createElement('div');box.className='card'+(on?' on':'');
   const pic=window.skinPic?`<img src="${window.skinPic(ch,s)}" style="width:130px;height:130px">`:`<i style="color:${d?d.col:'#000'}">${CH[ch].ic}</i>`;
-  const b=el(`${pic}<b>${d?d.n:'기본'}</b><small>${d?SKIN_TIER[s]+' · '+['','색 변경','색 · 장식 · 무기','색 · 장식 · 무기 · 오라 · 공격 이펙트'][s]:'원래 모습'}<br>${on?'✅ 착용 중':has?'눌러서 착용':'🦪 '+SKIN_PRICE[s]+' 구매'}</small>`,()=>{
+  const b=el(`${pic}<b>${d?d.n:'기본'}</b><small>${d?SKIN_TIER[s]+' · '+['','색 변경','색 · 장식 · 무기','색 · 장식 · 무기 · 오라 · 공격 이펙트','전용 외형 · 오라 · 전용 공격 이펙트'][s]:'원래 모습'}<br>${on?'✅ 착용 중':has?'눌러서 착용':'🦪 '+SKIN_PRICE[s]+' 구매'}</small>`,()=>{
    if(!has){if(G.gm<SKIN_PRICE[s])return alert('진주가 모자라요.');if(!confirm(d.n+' 스킨을 🦪 '+SKIN_PRICE[s]+'에 살까요?'))return;G.gm-=SKIN_PRICE[s];(G.skins=G.skins||{})[ch*10+s]=1}
    (G.skin=G.skin||{})[ch]=s;save();skinScreen(ch);if(!has)cut(...skinCut(ch,s))});if(d)b.style.borderBottomColor=SKIN_COL[s];box.append(b);return box});
  screen(CH[ch].n+' 스킨',el('← 캐릭터',pick),...rows)};
@@ -1247,7 +1247,7 @@ const nickScreen=next=>{state='ready';const i=add('input','');i.maxLength=10;i.p
 
 // 연습 매치 (진주 쟁탈전)
 let practice=false;
-const startMatch=demo=>{const md=G.mode;G.mode=3;ui.style.display='none';reset();G.mode=md;practice=true;window.friendly=true;
+const startMatch=demo=>{const md=G.mode;G.mode=3;ui.style.display='none';reset();G.mode=md;practice=true;window.practiceMatch=me;window.friendly=true;
  U.forEach(u=>{if(u!==me&&u.team!==me.team)u.dm*=.5});
  if(demo){const run=me;setTimeout(()=>{if(me===run&&state=='play')me.gem=10},600)}};
 const intro=()=>{state='ready';screen('🦪 진주 쟁탈전',add('b','3 대 3 연습 매치'),
