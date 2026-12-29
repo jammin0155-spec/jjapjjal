@@ -262,16 +262,20 @@ function shop(msg){const buy=(label,cost,cur,f)=>{const b=el(`${label}<br><small
    return[[gm,'gm'],[co,'co']].map(([was,cur])=>{const b=buy(`${c.ic} ${RN[r]} ${c.n} <s>${was}</s>`,was*.6,cur,()=>(G.own[n]=1,(G.sold=G.sold||{})[r]=day,['특가 구매',c.ic,[['ch',c.ic,c.n,0,n]]]));b.style.borderBottomColor=RC[r];return b})}),
   el('← 항구',lobby))}
 function cut(name,ic,list){const o=document.createElement('div');o.id='cut';let i=-1,wait=performance.now()+700;
- const hero=j=>{tone('sawtooth',150,900,1.5,.08);const h=CH[j],col=RC[h.r],bg=`radial-gradient(circle,${col}aa,#06263a 75%)`;
+ const hero=j=>{tone('sawtooth',150,900,1.5,.08);const h=CH[j],col=RC[h.r],bg=`radial-gradient(circle,${col}aa,#06263a 75%),#06263a`;
   o.style.background=bg;o.innerHTML=`<div class="ray"></div><div class="sil">${h.ic}</div>`;
   setTimeout(()=>{fx_char(CH[j].r);o.innerHTML=`<div class="ray"></div><section><div class="pop">${h.ic}</div><p style="border-color:${col}"><em style="color:${col}">${RN[h.r]}</em><b>${h.n}</b><span>${h.d} · 체력 ${h.hp}<br>${h.sk.map(k=>k[0]).join(' · ')}</span></p></section><small>눌러서 계속</small>`},1600)};
+ const skinHero=(j,n)=>{tone('sawtooth',150,900,1.5,.08);const h=CH[j],d=SKINS[j][n-1],col=SKIN_COL[n],bg=`radial-gradient(circle,${col}aa,#06263a 75%),#06263a`,
+   face=size=>window.skinPic?`<img src="${window.skinPic(j,n)}" style="width:${size}px;height:${size}px">`:h.ic;
+  o.style.background=bg;o.innerHTML=`<div class="ray"></div><div class="sil">${face(190)}</div>`;
+  setTimeout(()=>{fx_char([0,3,4,6][n]);o.innerHTML=`<div class="ray"></div><section><div class="pop${n==3?' rare':''}">${face(150)}</div><p style="border-color:${col}"><em style="color:${col}">${SKIN_TIER[n]} 스킨</em><b>${d.n}</b><span>${h.n}${owned(j)?'':' · 캐릭터를 얻으면 착용 가능'}<br>${['','색 변경','색 · 장식 · 무기','색 · 장식 · 무기 · 오라 · 공격 이펙트'][n]}</span></p></section><small>눌러서 계속</small>`},1600)};
  const show=(icon,big,small,cls)=>{fx_box(icon,cls);o.style.background='';o.innerHTML=`<div class="ray"></div><div class="${cls}">${icon}</div><b>${big}</b><small>${small}</small>`};
  show(ic,name,'눌러서 열기','drop');
  o.onclick=()=>{const now=performance.now();if(now<wait)return;i++;
-  if(i<list.length){const[k,icon,label,v]=list[i];wait=now+(i?250:900)+(k=='ch'?1800:0);
-   const reveal=()=>k=='ch'?hero(list[i][4]):show(icon,k=='ch'?label+' 획득!':`${label} +${v}`,`남은 보상 ${list.length-1-i}개 · 눌러서 계속`,'pop'+(k=='gm'||k=='ch'?' rare':''));
+  if(i<list.length){const[k,icon,label,v]=list[i];wait=now+(i?250:900)+(k=='ch'||k=='sk'?1800:0);
+   const reveal=()=>k=='sk'?skinHero(list[i][4],list[i][5]):k=='ch'?hero(list[i][4]):show(icon,k=='ch'?label+' 획득!':`${label} +${v}`,`남은 보상 ${list.length-1-i}개 · 눌러서 계속`,'pop'+(k=='gm'||k=='ch'?' rare':''));
    if(i)reveal();else{show(ic,'','','shake');setTimeout(()=>{show('💥','','','pop');setTimeout(reveal,250)},600)}}
-  else if(i==list.length){wait=now+300;const sum={};for(const[k,icon,,v]of list)sum[icon]=(sum[icon]||0)+(k=='ch'?1:v);
+  else if(i==list.length){wait=now+300;const sum={};for(const[k,icon,,v]of list)sum[icon]=(sum[icon]||0)+(k=='ch'||k=='sk'?1:v);
    show(ic,Object.entries(sum).map(([k,v])=>k+' +'+v).join('<br>'),'눌러서 닫기','pop')}
   else o.remove()};
  document.body.append(o)}
@@ -1109,7 +1113,7 @@ const reward=(n,prem)=>{if(prem){if(n%10==0)return{k:'skin',v:seasonSkin(n/10)};
  if(n%10==0)return{k:'box',v:3};if(n%5==0)return{k:'gm',v:8};return n%2?{k:'co',v:30+n*2}:{k:'pp',v:15+n}};
 const label=w=>w.k=='skin'?`👕 ${SKIN_TIER[w.v[1]]} 스킨 · ${SKINS[w.v[0]][w.v[1]-1].n}`:w.k=='box'?'🧰 대형닻상자':`${{co:'🪙 코인',pp:'💠 PP',gm:'🦪 진주'}[w.k]} ${w.v}`;
 const take=(w)=>{if(w.k=='box')return open_('대형닻상자',3,'🧰')();
- if(w.k=='skin'){const[ch,s]=w.v;G.skins=G.skins||{};if(hasSkin(ch,s)){G.gm+=SKIN_PRICE[s]>>1;alert('이미 있는 스킨이라 진주 '+(SKIN_PRICE[s]>>1)+'개를 받았어요.')}else{G.skins[ch*10+s]=1;alert(CH[ch].n+' 스킨 「'+SKINS[ch][s-1].n+'」 획득!'+(owned(ch)?'':' 캐릭터를 얻으면 쓸 수 있어요.'))}}
+ if(w.k=='skin'){const[ch,s]=w.v;G.skins=G.skins||{};if(hasSkin(ch,s)){G.gm+=SKIN_PRICE[s]>>1;alert('이미 있는 스킨이라 진주 '+(SKIN_PRICE[s]>>1)+'개를 받았어요.')}else{G.skins[ch*10+s]=1;return skinCut(ch,s)}}
  else G[w.k]+=w.v};
 window.passScreen=()=>{const p=pass(),got=Math.floor(p.xp/STEP_XP),head=document.createElement('b');head.style.whiteSpace='pre-line';
  const end=new Date(new Date().getFullYear(),new Date().getMonth()+1,1),days=Math.ceil((end-Date.now())/864e5);
@@ -1121,11 +1125,12 @@ window.passScreen=()=>{const p=pass(),got=Math.floor(p.xp/STEP_XP),head=document
 window.passReady=()=>{const p=pass(),got=Math.floor(p.xp/STEP_XP);for(let n=1;n<=got;n++)if(!p.f[n]||p.prem&&!p.p[n])return true;return false};
 }
 // 스킨 화면
+const skinCut=(ch,s)=>['새 스킨','👕',[['sk','👕',SKINS[ch][s-1].n,0,ch,s]]];
 window.skinScreen=ch=>{const rows=[0,1,2,3].map(s=>{const d=skinDef(ch,s),has=!s||hasSkin(ch,s),on=mySkin(ch)===s,box=document.createElement('div');box.className='card'+(on?' on':'');
   const pic=window.skinPic?`<img src="${window.skinPic(ch,s)}" style="width:130px;height:130px">`:`<i style="color:${d?d.col:'#000'}">${CH[ch].ic}</i>`;
   const b=el(`${pic}<b>${d?d.n:'기본'}</b><small>${d?SKIN_TIER[s]+' · '+['','색 변경','색 · 장식 · 무기','색 · 장식 · 무기 · 오라 · 공격 이펙트'][s]:'원래 모습'}<br>${on?'✅ 착용 중':has?'눌러서 착용':'🦪 '+SKIN_PRICE[s]+' 구매'}</small>`,()=>{
    if(!has){if(G.gm<SKIN_PRICE[s])return alert('진주가 모자라요.');if(!confirm(d.n+' 스킨을 🦪 '+SKIN_PRICE[s]+'에 살까요?'))return;G.gm-=SKIN_PRICE[s];(G.skins=G.skins||{})[ch*10+s]=1}
-   (G.skin=G.skin||{})[ch]=s;save();skinScreen(ch)});if(d)b.style.borderBottomColor=SKIN_COL[s];box.append(b);return box});
+   (G.skin=G.skin||{})[ch]=s;save();skinScreen(ch);if(!has)cut(...skinCut(ch,s))});if(d)b.style.borderBottomColor=SKIN_COL[s];box.append(b);return box});
  screen(CH[ch].n+' 스킨',el('← 캐릭터',pick),...rows)};
 // 클럽
 if(window.firebase){
