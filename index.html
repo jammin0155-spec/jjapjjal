@@ -810,6 +810,9 @@ const SKIN_ROWS=[
 const SKINS=SKIN_ROWS.map(row=>row.map((t,i)=>{const h=t.indexOf('#'),n=t.slice(0,h),[col,acc,wep,fc,fg]=t.slice(h+1).split(' ');
  return{n,tier:i+1,col:'#'+col,acc:acc?acc.split(','):[],wep,fx:fc&&[fc,fg,fg]}}));
 const SKIN_TIER=['','희귀','영웅','전설'],SKIN_COL=['','#4ade80','#c084fc','#fde047'],SKIN_PRICE=[0,30,80,200];
+// 특별 스킨: 도깨비등 갈매기
+SKINS[2].push({n:'도깨비등 갈매기',tier:4,col:'#3730a3',acc:['horns','lantern'],wep:SKINS[2][1].wep,fx:['#a78bfa','🏮','🏮']});
+SKIN_TIER.push('특별');SKIN_COL.push('#a78bfa');SKIN_PRICE.push(250);
 const skinDef=(ch,s)=>s&&SKINS[ch]&&SKINS[ch][s-1];
 const mySkin=ch=>(G.skin&&G.skin[ch])||0;
 const hasSkin=(ch,s)=>!!(G.skins&&G.skins[ch*10+s]);
@@ -867,7 +870,7 @@ trident:g=>{stick(g,'#fbbf24',54);for(const s of[-7,0,7])add(g,'k','#fbbf24',5,1
 disc:g=>add(g,'c','#111827',26,4,26,22,32,24,1.2),mike:g=>{stick(g,'#111827',22);add(g,'s','#d1d5db',12,12,12,26,38,22)},none:()=>0};
 const SPEC='cap anchor,feather bow,wing none,sailor wheel,crab claw,tower lamp,star blade,barrel cannon,bucket rod,spikes none,pirate cannon,jelly none,fin blade,octo none,hood orb,tail trident,ghost blade,kraken none,bolt orb,whale anchor,spiky blade,mic mike'.split(',').map(s=>s.split(' '));
 // 스킨 장식 (앞이 +x)
-const ACC={crown:g=>{add(g,'c','#fbbf24',24,7,24,0,71,0);for(let i=0;i<6;i++)add(g,'k','#fde047',6,14,6,Math.cos(i*1.047)*10,80,Math.sin(i*1.047)*10);add(g,'s','#ef4444',6,6,6,12,72,0)},
+const ACC={lantern:g=>{add(g,'c','#1e1b4b',20,4,20,26,58,4);add(g,'s','#c4b5fd',24,28,24,26,44,4);add(g,'c','#1e1b4b',20,4,20,26,30,4);add(g,'k','#8b5cf6',14,24,14,26,74,4);add(g,'k','#67e8f9',8,16,8,31,68,8)},crown:g=>{add(g,'c','#fbbf24',24,7,24,0,71,0);for(let i=0;i<6;i++)add(g,'k','#fde047',6,14,6,Math.cos(i*1.047)*10,80,Math.sin(i*1.047)*10);add(g,'s','#ef4444',6,6,6,12,72,0)},
 horns:g=>{for(const s of[1,-1])add(g,'k','#fef3c7',8,26,8,0,72,s*15,s*.7)},
 halo:g=>add(g,'t','#fef08a',34,34,30,0,100,0,1.57),
 antler:g=>{for(const s of[1,-1]){add(g,'c','#92400e',4,28,4,-2,76,s*13,s*.5);add(g,'c','#92400e',3,14,3,4,82,s*19,0,-.7)}},
@@ -963,7 +966,10 @@ function part2(st,X,Z,k,i){const now=performance.now()/1000,up=Math.sin(k*Math.P
 function deco(){const now=performance.now()/1000;
  for(const f of fx){if(!f.r||f.sup!==undefined)continue;const st=STYLE[f.k];if(!st)continue;const k=Math.max(0,Math.min(1,1-f.t/.45)),h=Math.min(f.half===undefined?3.14:f.half,3.14);
   for(let i=0;i<9;i++){const g=(f.a||0)-h+2*h*i/8,d=f.r*(.35+.65*k),X=f.x+Math.cos(g)*d,Z=f.y+Math.sin(g)*d;if(pierce()||!WALL.some(w=>inBox(X,Z,w)))part2(st,X,Z,k,i)}}
- for(const s of shots){if(s.icon)continue;const ch=s.own===me?G.ch:s.ghost?s.ch:s.own.ch,st=STYLE[ch],vx=s.dx??s.vx,vy=s.dy??s.vy,a=Math.atan2(vy,vx);if(!st)continue;
+ for(const s of shots){ // 도깨비등 갈매기: 등불에 보랏빛 불꽃
+   const o=s.own;if(!s.icon&&!s.ghost&&(o===me?G.ch:o.ch)==2&&(o===me?me.skin:o.skin)==4){const g=Math.atan2(s.vy,s.vx);icon('🏮',s.x,34,s.y,44);
+    for(let j=0;j<6;j++){const k=(now*3+j/6)%1;part('s',j%2?'#8b5cf6':'#67e8f9',.7,26*(1-k)+6,34*(1-k)+6,26*(1-k)+6,s.x-Math.cos(g)*k*90,34+k*22+Math.sin(now*14+j)*5,s.y-Math.sin(g)*k*90)}}
+   if(s.icon)continue;const ch=s.own===me?G.ch:s.ghost?s.ch:s.own.ch,st=STYLE[ch],vx=s.dx??s.vx,vy=s.dy??s.vy,a=Math.atan2(vy,vx);if(!st)continue;
   for(let j=1;j<(s.big?5:3);j++)part2(st,s.x-Math.cos(a)*j*24,s.y-Math.sin(a)*j*24,((now*2.5+j*.3)%1),j)}}
 const ball_=new T.SphereGeometry(1,28,20),bowl=new T.SphereGeometry(1,20,10,0,Math.PI*2,Math.PI/2,Math.PI/2);
 const nacre=new T.MeshPhongMaterial({color:'#fdf4ff',specular:'#ffffff',shininess:140,emissive:'#4c3a5e'}),clam=new T.MeshPhongMaterial({color:'#f0abfc',specular:'#ffffff',shininess:60,emissive:'#3b0764',side:T.DoubleSide});
@@ -997,9 +1003,9 @@ const fx3=()=>{fxg.clear();const now=performance.now()/1000;
   if(f.x===undefined)continue;const R=(f.r||70)*(.3+.7*k);ring(c,f.x,f.y,R,14,o);ring('#ffffff',f.x,f.y,R*.6,30,o);
   for(let i=0;i<8;i++)part('k',c,o,13,44*o+8,13,f.x+Math.cos(i*.785)*R*.8,18+30*k,f.y+Math.sin(i*.785)*R*.8)}};
 // 전설 스킨 오라
-const aura=()=>{const now=performance.now()/1000;for(const u of U){if(u.box||u.hp<=0||u!==me&&hidden(u))continue;const ch=u===me?G.ch:u.ch,d=skinDef(ch,u===me?me.skin:u.skin);if(!d||d.tier<3)continue;
-  for(let i=0;i<3;i++){const a=now*2.5+i*2.09;icon(d.fx[1],u.x+Math.cos(a)*36,24+Math.sin(now*3+i)*12,u.y+Math.sin(a)*36,20)}
-  ring(d.fx[0],u.x,u.y,30+4*Math.sin(now*6),5,.8)}};
+const aura=()=>{const now=performance.now()/1000;for(const u of U){if(u.box||u.hp<=0||u!==me&&hidden(u))continue;const ch=u===me?G.ch:u.ch,d=skinDef(ch,u===me?me.skin:u.skin);const e=d&&(d.tier==3?d.fx:(window.EXTRA_FX||{})[ch*10+d.tier]);if(!e)continue;
+  for(let i=0;i<3;i++){const a=now*2.5+i*2.09;icon(e[1],u.x+Math.cos(a)*36,24+Math.sin(now*3+i)*12,u.y+Math.sin(a)*36,20)}
+  ring(e[0],u.x,u.y,30+4*Math.sin(now*6),5,.8)}};
 render3=()=>{
  if(size!=vw+'x'+vh){size=vw+'x'+vh;R.setSize(vw,vh);cam.aspect=vw/vh;cam.updateProjectionMatrix()}
  if(walls!==WALL){walls=WALL;props.clear();for(const[a,b,w,h]of WALL){add(props,'b','#a8764e',w,50,h,a+w/2,25,b+h/2);add(props,'b','#c89a6c',w-8,4,h-8,a+w/2,52,b+h/2)}
@@ -1306,7 +1312,7 @@ const chars=()=>{state='ready';
 // 스킨 고르는 창: s 는 미리보기 중인 스킨
 const skins=(i,s=mySkin(i))=>{state='ready';const name=n=>n?skinDef(i,n).n:'기본',has=n=>!n||hasSkin(i,n),
   thumbs=add('div','','thumbs'),view=add('div','','view'),split=add('div','','split');
- [0,1,2,3].forEach(n=>{const t=el(`${face(i,n,'70px')}<br>${mySkin(i)==n?'✅ ':''}${name(n)}<br>${has(n)?'':'🦪 '+SKIN_PRICE[n]}`,()=>skins(i,n));
+ [0,...SKINS[i].map((d,k)=>k+1)].forEach(n=>{const t=el(`${face(i,n,'70px')}<br>${mySkin(i)==n?'✅ ':''}${name(n)}<br>${has(n)?'':'🦪 '+SKIN_PRICE[n]}`,()=>skins(i,n));
   t.style.outline=n==s?'4px solid #fde047':'';thumbs.append(t)});
  const act=el(mySkin(i)==s?'착용 중':has(s)?'착용하기':'🦪 '+SKIN_PRICE[s]+' 구매',()=>{
   if(!has(s)){if(G.gm<SKIN_PRICE[s])return alert('진주가 모자라요.');if(!confirm(name(s)+' 스킨을 살까요?'))return;G.gm-=SKIN_PRICE[s];(G.skins=G.skins||{})[i*10+s]=1}
@@ -1315,6 +1321,19 @@ const skins=(i,s=mySkin(i))=>{state='ready';const name=n=>n?skinDef(i,n).n:'기�
  view.firstChild.style.cssText='width:100%;height:auto;aspect-ratio:1';
  split.append(thumbs,view);screen(CH[i].n+' 스킨',split,upBtn(i,()=>skins(i,s)),el('← 캐릭터',()=>info(i)))};
 window.skinScreen=i=>skins(i);
+
+// 테마상 어울리는 희귀·영웅 스킨 이펙트 (키: 캐릭터번호*10+등급)
+window.EXTRA_FX={24:['#a78bfa','✨'],62:['#f472b6','🎉'],112:['#22d3ee','✨'],142:['#a5b4fc','⭐'],152:['#f0abfc','🎵'],161:['#f97316','🔥'],162:['#fb923c','🎃'],181:['#60a5fa','⚡'],182:['#fde047','💡'],212:['#c084fc','🎶']};
+
+// 상점에서 스킨 사기 (보유 캐릭터의 아직 없는 스킨)
+const skinShop=()=>{state='ready';const box=add('div','','cards');
+ CH.forEach((h,i)=>{if(!owned(i))return;SKINS[i].map((d,k)=>k+1).forEach(n=>{if(hasSkin(i,n))return;
+  const b=el(`${face(i,n,'90px')}<br>${skinDef(i,n).n}<br><small>${h.n} · ${SKIN_TIER[n]}<br>🦪 ${SKIN_PRICE[n]}</small>`,()=>{
+   if(hasSkin(i,n)||G.gm<SKIN_PRICE[n]||!confirm(skinDef(i,n).n+' 스킨을 살까요?'))return;
+   G.gm-=SKIN_PRICE[n];(G.skins=G.skins||{})[i*10+n]=1;(G.skin=G.skin||{})[i]=n;save();skinShop();cut(...skinCut(i,n))});
+  b.style.background='#1e3a8a';b.style.borderBottomColor=SKIN_COL[n];b.disabled=G.gm<SKIN_PRICE[n];box.append(b)})});
+ screen('스킨 상점',el('← 상점',()=>shop()),box.children.length?box:add('p','살 수 있는 스킨을 모두 모았어요!'))};
+const shop0=shop;shop=m=>{shop0(typeof m=='string'?m:undefined);const b=el('👕 스킨 사기',skinShop);b.classList.add('play');ui.insertBefore(b,ui.querySelector(':scope>button'))};
 
 // 로비: 원래 버튼을 다시 배치
 const lobby0=lobby;lobby=()=>{practice=false;lobby0();if(!window.cloudName&&G.nick)window.myNick=G.nick;
