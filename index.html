@@ -407,7 +407,7 @@ c.onpointermove=e=>{for(const k in touch){const t=touch[k];if(t.id!=e.pointerId)
 c.onpointerup=c.onpointercancel=e=>{for(const k in touch)if(touch[k].id==e.pointerId){const t=touch[k];delete touch[k];if(k=='S'&&e.type=='pointerup'){if(D(t.dx,t.dy)>.35)skill(t.k,Math.atan2(t.dy,t.dx),D(t.dx,t.dy));else if(!t.moved)skill(t.k)}if(k=='R'&&e.type=='pointerup')if(D(t.dx,t.dy)>.35)attack(Math.atan2(t.dy,t.dx),D(t.dx,t.dy));else if(!t.moved)attack()}};
 onkeydown=e=>{const k=e.code.replace('Key','').toLowerCase();keys[k]=1;if(k=='space')attack();if(k=='e')skill(4);const n=e.key-1;if(n>=0&&n<4)skill(n)};onkeyup=e=>delete keys[e.code.replace('Key','').toLowerCase()];
 reset();lobby();let last=performance.now();
-(function loop(now){const dt=Math.min(.05,((now||last)-last)/1000);last=now||last;requestAnimationFrame(loop);try{if(state=='play')update(dt);draw()}catch(e){console.error(e);let d=document.getElementById('err');if(!d){d=document.createElement('div');d.id='err';d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:9;background:#900;color:#fff;font:12px sans-serif;padding:4px;max-width:70%';document.body.append(d)}d.textContent='v27 오류: '+e.message}})();
+(function loop(now){const dt=Math.min(.05,((now||last)-last)/1000);last=now||last;requestAnimationFrame(loop);try{if(state=='play')update(dt);draw()}catch(e){console.error(e);let d=document.getElementById('err');if(!d){d=document.createElement('div');d.id='err';d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:9;background:#900;color:#fff;font:12px sans-serif;padding:4px;max-width:70%';document.body.append(d)}d.textContent='v28 오류: '+e.message}})();
 
 // 효과음
 let AC,NB,lastHurt=0,lastTick=0;
@@ -790,7 +790,7 @@ window.tutorial=()=>{G.tut=true;save();const md=G.mode;G.mode=0;ui.style.display
   else if(step==2&&me.cd.some(v=>v>0)){step=3;me.sp=1}
   else if(step==3&&me.sp<1)step=4;
   dummy.hp=dummy.max;me.hp=me.max;text.textContent=steps[step]},100)};
-</script><div style="position:fixed;right:4px;top:env(safe-area-inset-top,0px);z-index:9;color:#fff8;font:11px sans-serif;pointer-events:none">v27</div><script>
+</script><div style="position:fixed;right:4px;top:env(safe-area-inset-top,0px);z-index:9;color:#fff8;font:11px sans-serif;pointer-events:none">v28</div><script>
 // 스킨: [희귀이름,색] / [영웅이름,색,장식,무기] / [전설이름,색,장식,무기,이펙트색,이펙트글자]
 const SKIN_ROWS=[
 ['산호 닻잡이#fb7185','심해 잠수부#0ea5e9 pads,tank disc','황금 해적왕#fbbf24 crown,cape trident #fde047 👑'],
@@ -821,6 +821,10 @@ const SKIN_TIER=['','희귀','영웅','전설'],SKIN_COL=['','#4ade80','#c084fc'
 // 특별 스킨: 도깨비등 갈매기
 SKINS[2].push({n:'도깨비등 갈매기',tier:4,col:'#135c4c',acc:[],wep:SKINS[2][1].wep,fx:['#4ade80','🏮','🏮']});
 SKIN_TIER.push('특별');SKIN_COL.push('#a78bfa');SKIN_PRICE.push(250);
+// 모든 캐릭터의 특별 스킨 (테마를 돌려 가며 지정)
+{const TH=[['심해왕','#0f4c81','crown,cape','#38bdf8','🫧','🔱'],['불꽃 해적','#b91c1c','flame,belt','#f97316','🔥','💥'],['은하수','#4c1d95','halo,wings','#c4b5fd','✨','🌌'],
+ ['네온','#0e7490','antenna,pack','#22d3ee','⚡','💠'],['황금','#b45309','tophat,pads','#fde047','🪙','⭐'],['서리','#60a5fa','antler,scarf','#e0f2fe','❄️','🧊'],['유령','#134e4a','horns,mask','#4ade80','👻','🟢']];
+ CH.forEach((h,i)=>{if(!SKINS[i]||SKINS[i].length>3)return;const[t,col,acc,c,a,b]=TH[i%TH.length];SKINS[i][3]={n:t+' '+h.n,tier:4,col,acc:acc.split(','),wep:(SKINS[i][2]||{}).wep,fx:[c,a,b]}})}
 const skinDef=(ch,s)=>s&&SKINS[ch]&&SKINS[ch][s-1];
 const mySkin=ch=>(G.skin&&G.skin[ch])||0;
 const hasSkin=(ch,s)=>!!(G.skins&&G.skins[ch*10+s]);
@@ -987,9 +991,9 @@ function model(ch,col,sk){if(ch==2&&sk==3)return phoenix();if(ch==2&&sk==4)retur
  for(const s of[1,-1]){add(g,'c','#1f2937',9,14,9,0,7,s*8);add(g,'s',col,11,11,11,4,30,s*19)}
  add(g,'c',col,30,30,30,0,28,0);add(g,'s','#f2c9a0',32,32,32,0,54,0);for(const s of[1,-1])add(g,'s','#111',5,6,5,15,56,s*7);
  // 전설 스킨은 머리 장식이 모자를 대신함
- if(!(d&&d.tier==3&&d.acc.some(a=>HEAD.includes(a))))HAT[h](g);WEP[w](g);
+ if(!(d&&d.tier>=3&&d.acc.some(a=>HEAD.includes(a))))HAT[h](g);WEP[w](g);
  if(d){for(const m of g.children)m.material=tintMat(m.material,d.col);for(const a of d.acc)ACC[a](g);
-  if(d.tier==3)add(g,'t',d.fx[0],62,62,16,0,4,0,1.57)}
+  if(d.tier>=3)add(g,'t',d.fx[0],62,62,16,0,4,0,1.57);if(d.tier==4)for(let i=0;i<6;i++){const q=i*Math.PI/3;add(g,'s',d.fx[0],8,8,8,Math.cos(q)*36,16+(i%2)*14,Math.sin(q)*36);add(g,'k',d.fx[0],5,14,5,Math.cos(q)*36,28+(i%2)*14,Math.sin(q)*36)}}
  return g}
 function ship(mine){const g=new T.Group(),c=mine?'#2563eb':'#dc2626';add(g,'b','#78350f',130,30,66,0,17,0);for(const s of[1,-1])add(g,'k','#78350f',66,34,30,s*80,17,0,0,-s*1.57);
  add(g,'b','#a16207',140,6,70,0,35,0);add(g,'c','#451a03',8,100,8,-10,85,0);add(g,'b',c,6,56,66,-6,96,0);add(g,'b','#fbbf24',38,24,30,35,50,0);add(g,'s','#fde047',20,20,20,35,68,0);
@@ -1127,7 +1131,7 @@ const fx3=()=>{fxg.clear();const now=performance.now()/1000;
   if(f.x===undefined)continue;const R=(f.r||70)*(.3+.7*k);ring(c,f.x,f.y,R,14,o);ring('#ffffff',f.x,f.y,R*.6,30,o);
   for(let i=0;i<8;i++)part('k',c,o,13,44*o+8,13,f.x+Math.cos(i*.785)*R*.8,18+30*k,f.y+Math.sin(i*.785)*R*.8)}};
 // 전설 스킨 오라
-const aura=()=>{const now=performance.now()/1000;for(const u of U){if(u.box||u.hp<=0||u!==me&&hidden(u))continue;const ch=u===me?G.ch:u.ch,d=skinDef(ch,u===me?me.skin:u.skin);const e=d&&(d.tier==3?d.fx:(window.EXTRA_FX||{})[ch*10+d.tier]);if(!e)continue;
+const aura=()=>{const now=performance.now()/1000;for(const u of U){if(u.box||u.hp<=0||u!==me&&hidden(u))continue;const ch=u===me?G.ch:u.ch,d=skinDef(ch,u===me?me.skin:u.skin);const e=d&&(d.tier>=3?d.fx:(window.EXTRA_FX||{})[ch*10+d.tier]);if(!e)continue;
   for(let i=0;i<3;i++){const a=now*2.5+i*2.09;icon(e[1],u.x+Math.cos(a)*36,24+Math.sin(now*3+i)*12,u.y+Math.sin(a)*36,20)}
   ring(e[0],u.x,u.y,30+4*Math.sin(now*6),5,.8)}};
 render3=()=>{
