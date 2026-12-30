@@ -634,13 +634,14 @@ const finish=team=>{if(N.end!==null)return;window.scan&&window.scan();N.end=team
 const tag=(u,nm,em)=>{u.name=String(nm||'').slice(0,10);if(em&&EMO.includes(em[0])&&u.em?.[1]!==em[1]){u.em=em;u.emoAt=Date.now()}};
 const up=update;update=dt=>{if(!N||!N.live)return up(dt);
  shots=shots.filter(s=>!s.ghost);cubes=[];
- for(const u of U)if(u!==me){const B=N.base[u.id];if(B){u.kx=(u.kx||0)+u.x-B[0];u.ky=(u.ky||0)+u.y-B[1];if(u.stun>Math.max(0,B[2])){u.sn=(u.sn||0)+1;u.sd=u.stun}}}
+ // 골 이후처럼 시작 위치로 순간이동한 것은 밀치기로 보내지 않음
+ for(const u of U)if(u!==me){const B=N.base[u.id];if(B&&!(D(u.x-u.sx,u.y-u.sy)<2&&D(u.x-B[0],u.y-B[1])>30)){u.kx=(u.kx||0)+u.x-B[0];u.ky=(u.ky||0)+u.y-B[1];if(u.stun>Math.max(0,B[2])){u.sn=(u.sn||0)+1;u.sd=u.stun}}}
  const lerp=(o,X,Y)=>{if(D(X-o.x,Y-o.y)>250){o.x=X;o.y=Y}else{o.x+=(X-o.x)*.35;o.y+=(Y-o.y)*.35}};
  const set=(o,p)=>{lerp(o,p.x,p.y);Object.assign(o,{a:p.a,hp:p.hp,max:p.max,hurt:p.hurt,inv:p.inv,guard:p.guard})};
  // 받은 피해·밀치기·기절 적용
  const apply=(u,key,dmg,e)=>{const d=(dmg||0)-(N.took[key]||0);if(d>0){N.took[key]=dmg;if(u.net)u.taken=(u.taken||0)+d;else u.hp-=d;u.hurt=0;if(N.host){u.lastBy=N.pals[String(key).split(':')[0]];u.lastT=Date.now()}fx.push({x:u.x,y:u.y-30,t:.7,n:d,ghost:1})}
   if(!e)return;const o=N.seenEff[key]||[0,0,0],dx=e[0]-o[0],dy=e[1]-o[1];N.seenEff[key]=e;
-  if(u.net&&N.host){u.kx=(u.kx||0)+dx;u.ky=(u.ky||0)+dy}else{const n=Math.ceil(D(dx,dy)/10);for(let i=0;i<n;i++)move(u,dx/n,dy/n)}
+  if(u.net&&N.host){u.kx=(u.kx||0)+dx;u.ky=(u.ky||0)+dy}else if(u===me){N.px=(N.px||0)+dx;N.py=(N.py||0)+dy}else{const n=Math.ceil(D(dx,dy)/10);for(let i=0;i<n;i++)move(u,dx/n,dy/n)}
   if(e[2]>o[2]){u.stun=e[3];if(u.net){u.sn=(u.sn||0)+1;u.sd=e[3]}else{u.dash=0;if(u===me)me.end=null}}};
  const views=[];
  if(N.host){for(const g in N.pals){const pal=N.pals[g],p=N.p[g];
@@ -653,6 +654,7 @@ const up=update;update=dt=>{if(!N||!N.live)return up(dt);
  else{const p=N.p;set(N.pal,p);views.push(['h',p,N.pal]);
   for(const d of p.u){const o=U.find(u=>u.net&&u!==N.pal&&u.id===d[0]);if(o){lerp(o,d[1],d[2]);[o.a,o.hp,o.max,o.team,o.col,o.wait,o.star,o.inv]=[d[3],d[4],d[5],d[6],d[7],d[8]||undefined,d[9],d[10]]}}
   apply(me,'me',p.take[me.id],p.eff[me.id])}
+ if(N.px||N.py){const k=Math.min(1,dt*12),dx=(N.px||0)*k,dy=(N.py||0)*k,n=Math.ceil(D(dx,dy)/10)||1;for(let i=0;i<n;i++)move(me,dx/n,dy/n);N.px-=dx;N.py-=dy;if(D(N.px,N.py)<1)N.px=N.py=0}
  N.base={};for(const u of U)if(u!==me)N.base[u.id]=[u.x,u.y,u.stun];
  N.tick++;const b=ball,k=keys,L=touch.L;if(!N.host)ball=null;if(me.stun>0){keys={};delete touch.L;me.dash=0}
  up(dt);keys=k;if(!N)return;if(L&&me.stun>0)touch.L=L;if(!N.host)ball=b;
@@ -1243,8 +1245,10 @@ render3=()=>{
  if(size!=vw+'x'+vh){size=vw+'x'+vh;R.setSize(vw,vh);cam.aspect=vw/vh;cam.updateProjectionMatrix()}
  if(walls!==WALL){walls=WALL;props.clear();for(const[a,b,w,h]of WALL){add(props,'b','#a8764e',w,50,h,a+w/2,25,b+h/2);add(props,'b','#c89a6c',w-8,4,h-8,a+w/2,52,b+h/2)}
   for(const[a,b,w,h]of BUSH)for(let i=a+22;i<a+w;i+=40)for(let j=b+22;j<b+h;j+=40){const m=add(props,'s','#35a85c',46,36,46,i,12,j);m.material=mats.bush||(mats.bush=new T.MeshLambertMaterial({color:'#35a85c',transparent:true,opacity:.7}))}}
- tex.needsUpdate=true;const q=()=>(Math.random()-.5)*shake*30;
- cam.position.set(me.x+q(),880,me.y+540+q());cam.lookAt(me.x,0,me.y+20);
+ tex.needsUpdate=true;const q=()=>(Math.random()-.5)*shake*12;
+ const T0=performance.now(),C=cam.userData;
+ if(C.me!==me||D(me.x-C.x,me.y-C.y)>400){C.me=me;C.x=me.x;C.y=me.y}else{const k=1-Math.exp(-Math.min(.1,(T0-C.t)/1000)*7);C.x+=(me.x-C.x)*k;C.y+=(me.y-C.y)*k}C.t=T0;
+ cam.position.set(C.x+q(),880,C.y+540+q());cam.lookAt(C.x,0,C.y+20);
  for(const[u,m]of units)if(!U.includes(u)){sc.remove(m);units.delete(u)}
  for(const u of U){const ch=u===me?G.ch:u.ch||0,sk=u===me?me.skin:u.skin,key=u.ship!==undefined?'ship'+u.ship+(u.team===me.team):u.box?'box':ch+u.col+(sk||0);let m=units.get(u);
   if(!m||m.key!=key){if(m)sc.remove(m);m=u.ship!==undefined?ship(u.team===me.team):u.box?crate():model(ch,u.col,sk);m.rotation.order='YZX';m.ac=u.ac||0;m.sc=u.sc||0;m.at=-1e4;m.key=key;units.set(u,m);sc.add(m)}
@@ -1601,5 +1605,29 @@ const lobby0=lobby;lobby=()=>{practice=false;lobby0();if(!window.cloudName&&G.ni
  if(play)play.classList.add('play')};
 
 if(state=='ready'){if(!G.tut&&!G.best)window.tutorial();else lobby()}
+})();
+</script><script>
+// ===== 배경음악 (직접 만든 곡): 로비는 가볍게, 전투는 웅장하게 =====
+(()=>{
+let out,noise,step=0,next=0,mode='';
+const hz=n=>440*2**((n-69)/12);
+const note=(type,n,t,dur,vol,cut)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=hz(n);
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ let a=o;if(cut){const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=cut;o.connect(f);a=f}a.connect(g);g.connect(out);o.start(t);o.stop(t+dur+.05)};
+const kick=t=>{const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(42,t+.18);g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+.25);o.connect(g);g.connect(out);o.start(t);o.stop(t+.3)};
+const hit=(t,dur,vol,freq)=>{const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=noise;f.type='highpass';f.frequency.value=freq;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(f);f.connect(g);g.connect(out);s.start(t);s.stop(t+dur)};
+const SONG={
+ lobby:{bpm:104,chords:[[60,64,67],[57,60,64],[65,69,72],[67,71,74]],mel:[76,0,79,0,76,74,72,0,72,0,76,0,72,71,69,0,77,0,81,0,79,77,76,0,74,0,79,0,77,76,74,0],
+  play(i,c,t,s){const b=i%8;if(b==0||b==4)note('sine',c[0]-12,t,s*3,.2);if(b%2==1)c.forEach(n=>note('triangle',n,t,s*.9,.035));const m=this.mel[i%32];if(m)note('triangle',m,t,s*1.6,.09);if(b%2==0)hit(t,.04,.04,7000)}},
+ battle:{bpm:126,chords:[[50,53,57],[46,50,53],[53,57,60],[48,52,55]],mel:[74,0,0,0,77,0,76,74,70,0,0,0,74,0,77,0,81,0,0,0,79,0,77,0,76,0,0,79,76,0,72,0],
+  play(i,c,t,s){const b=i%8;if(b==0)c.forEach(n=>{note('sawtooth',n,t,s*8,.04,900);note('sawtooth',n+12.08,t,s*8,.02,1400)});
+   note('sawtooth',c[0]-12,t,s*.8,b%4?.07:.13,500);if(b%4==0)kick(t);if(b==4)hit(t,.18,.2,1500);if(b==7&&i%16==15){kick(t);hit(t,.25,.15,900)}hit(t,.03,.035,8000);
+   const m=this.mel[i%32];if(m){note('sawtooth',m,t,s*3,.06,2200);note('square',m-12,t,s*3,.02,1200)}}}};
+setInterval(()=>{if(!AC||AC.state!='running')return;
+ if(!out){out=AC.createGain();out.connect(AC.destination);noise=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+ const quiet=G.mute||document.hidden;out.gain.value=quiet?0:.45;if(quiet)return;
+ const m=state=='play'?'battle':'lobby';if(m!=mode){mode=m;step=0;next=AC.currentTime+.1;out.disconnect();out=AC.createGain();out.gain.value=.45;out.connect(AC.destination)}
+ const song=SONG[m],s=30/song.bpm;if(next<AC.currentTime)next=AC.currentTime+.05;
+ while(next<AC.currentTime+.25){song.play(step,song.chords[Math.floor(step/8)%4],next,s);next+=s;step++}},80);
 })();
 </script></body></html>
