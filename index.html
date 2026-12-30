@@ -4,7 +4,7 @@
 <title>“짭”짤한 난투</title>
 <meta name="claude:search" content="위에서 내려다보는 난투 게임 짭짤한 난투(옛 이름 닻잡이 쇼다운). 조이스틱과 스킬 버튼으로 싸우며 캐릭터를 모으고 트로피 로드와 상점을 이용한다.">
 <meta name="claude:search" content="위에서 내려다보는 2D 난투 게임. 조이스틱으로 싸우며 필살기를 모으고 파워 큐브를 먹어 봇 7명을 쓰러뜨리고 끝까지 살아남는다. 풀숲에 숨고 독구름을 피한다.">
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#1d3b53}canvas{display:block;touch-action:none;user-select:none}#ui{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;gap:10px;overflow:auto;padding:calc(12px + env(safe-area-inset-top,0px)) 14px 24px;box-sizing:border-box;background:linear-gradient(#0c4a6e,#0e7490 60%,#b45309);color:#fff;font:16px sans-serif;text-align:center}
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#1d3b53}canvas{display:block;touch-action:none;user-select:none}#c{position:fixed;left:0;top:0}#ui{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;gap:10px;overflow:auto;padding:calc(12px + env(safe-area-inset-top,0px)) 14px 24px;box-sizing:border-box;background:linear-gradient(#0c4a6e,#0e7490 60%,#b45309);color:#fff;font:16px sans-serif;text-align:center}
 header{display:flex;gap:16px;font-weight:700}h1{margin:0}button{font:700 16px sans-serif;color:#0c2d3f;background:#f0f9ff;border:0;border-bottom:4px solid #7aa7bd;border-radius:12px;padding:12px;width:100%;max-width:340px}button:disabled{opacity:.5}
 .hero{margin:auto 0}.hero i,.card i{display:block;font-style:normal;font-size:96px}.card i{font-size:40px}.hero b{display:block;font-size:24px}nav,.card{display:flex;flex-direction:column;gap:8px;width:100%;max-width:340px;align-items:center;flex:none}.card b,.card small{display:block}.card.on>button:first-child{outline:4px solid #fbbf24}.go{background:#fbbf24;border-bottom-color:#b45309;font-size:22px}
 #cut{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#06263af5;color:#fff;font:18px sans-serif;text-align:center;overflow:hidden;cursor:pointer;user-select:none;touch-action:manipulation}
@@ -76,6 +76,11 @@ G.lv=CH.map((_,i)=>G.lv[i]||1);G.own=G.own||{};G.best=Math.max(G.best||0,G.t);
 let lastR=G.co+G.pp+G.gm;
 const save=()=>{G.at=Date.now();setTimeout(()=>window.cloudPush&&cloudPush());const rs=G.co+G.pp+G.gm;if(rs>lastR)fx_coin();lastR=rs;try{localStorage.setItem('abrawl',JSON.stringify(G))}catch(e){}};
 function size(){const r=devicePixelRatio||1;vw=innerWidth;vh=innerHeight;c.width=vw*r;c.height=vh*r;c.style.width=vw+'px';c.style.height=vh+'px';x.setTransform(r,0,0,r,0,0)}addEventListener('resize',size);size();
+// 태블릿에서 작업 표시줄·분할 화면으로 크기가 바뀐 뒤 버튼 층이 잘리는 것 방지
+const resync=()=>{size();setTimeout(size,250);setTimeout(size,800)};
+for(const ev of['resize','orientationchange','focus','pageshow','fullscreenchange'])addEventListener(ev,resync);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)resync()});window.visualViewport&&visualViewport.addEventListener('resize',resync);
+setInterval(()=>{const r=devicePixelRatio||1;if(vw!==innerWidth||vh!==innerHeight||c.width!==Math.floor(innerWidth*r)||c.height!==Math.floor(innerHeight*r))size()},400);
 const unit=(X,Y,hp,col)=>({x:X,y:Y,hp,max:hp,col,a:0,ammo:3,re:0,hurt:9,stun:0,guard:0,cd:[0,0,0,0],inv:0,sp:0,dm:1,n:0,dash:0,think:0,dir:0});
 function reset(){mode=G.mode;WALL=MAPS[G.map][1];BUSH=MAPS[G.map][2];if(mode==2)WALL=WALL.filter(w=>!inBox(600,600,w,40));if(mode==3)WALL=WALL.filter(w=>!inBox(600,600,w,90));const h=CH[G.ch];hunter=G.ch==1;SK=h.sk;pow=1+(G.lv[G.ch]-1)*.06;traps=[];touch={};me=unit(600,1100,Math.round(h.hp*pow),h.col);cubes=[];U=[me,...[[100,100],[1100,100],[600,80],[60,700],[1140,700],[100,1100],[1100,1100]].map((p,i)=>unit(...p,2800,['#e5484d','#a855f7','#22c55e','#ec4899','#f97316','#64748b','#eab308'][i]))];shots=[];lobs=[];fx=[];zone=mode?2000:850;state='play';score=[0,0];clock=mode==1?90:150;ball=null;
  if(mode){U=[me,unit(380,1060,2800,'#38bdf8'),unit(820,1060,2800,'#38bdf8'),unit(380,140,2800,'#e5484d'),unit(600,120,2800,'#e5484d'),unit(820,140,2800,'#e5484d')];me.x=600;me.y=1080}
@@ -399,7 +404,7 @@ c.onpointermove=e=>{for(const k in touch){const t=touch[k];if(t.id!=e.pointerId)
 c.onpointerup=c.onpointercancel=e=>{for(const k in touch)if(touch[k].id==e.pointerId){const t=touch[k];delete touch[k];if(k=='S'&&e.type=='pointerup'){if(D(t.dx,t.dy)>.35)skill(t.k,Math.atan2(t.dy,t.dx),D(t.dx,t.dy));else if(!t.moved)skill(t.k)}if(k=='R'&&e.type=='pointerup')if(D(t.dx,t.dy)>.35)attack(Math.atan2(t.dy,t.dx),D(t.dx,t.dy));else if(!t.moved)attack()}};
 onkeydown=e=>{const k=e.code.replace('Key','').toLowerCase();keys[k]=1;if(k=='space')attack();if(k=='e')skill(4);const n=e.key-1;if(n>=0&&n<4)skill(n)};onkeyup=e=>delete keys[e.code.replace('Key','').toLowerCase()];
 reset();lobby();let last=performance.now();
-(function loop(now){const dt=Math.min(.05,((now||last)-last)/1000);last=now||last;requestAnimationFrame(loop);try{if(state=='play')update(dt);draw()}catch(e){console.error(e);let d=document.getElementById('err');if(!d){d=document.createElement('div');d.id='err';d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:9;background:#900;color:#fff;font:12px sans-serif;padding:4px;max-width:70%';document.body.append(d)}d.textContent='v23 오류: '+e.message}})();
+(function loop(now){const dt=Math.min(.05,((now||last)-last)/1000);last=now||last;requestAnimationFrame(loop);try{if(state=='play')update(dt);draw()}catch(e){console.error(e);let d=document.getElementById('err');if(!d){d=document.createElement('div');d.id='err';d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:9;background:#900;color:#fff;font:12px sans-serif;padding:4px;max-width:70%';document.body.append(d)}d.textContent='v24 오류: '+e.message}})();
 
 // 효과음
 let AC,NB,lastHurt=0,lastTick=0;
@@ -782,7 +787,7 @@ window.tutorial=()=>{G.tut=true;save();const md=G.mode;G.mode=0;ui.style.display
   else if(step==2&&me.cd.some(v=>v>0)){step=3;me.sp=1}
   else if(step==3&&me.sp<1)step=4;
   dummy.hp=dummy.max;me.hp=me.max;text.textContent=steps[step]},100)};
-</script><div style="position:fixed;right:4px;top:env(safe-area-inset-top,0px);z-index:9;color:#fff8;font:11px sans-serif;pointer-events:none">v23</div><script>
+</script><div style="position:fixed;right:4px;top:env(safe-area-inset-top,0px);z-index:9;color:#fff8;font:11px sans-serif;pointer-events:none">v24</div><script>
 // 스킨: [희귀이름,색] / [영웅이름,색,장식,무기] / [전설이름,색,장식,무기,이펙트색,이펙트글자]
 const SKIN_ROWS=[
 ['산호 닻잡이#fb7185','심해 잠수부#0ea5e9 pads,tank disc','황금 해적왕#fbbf24 crown,cape trident #fde047 👑'],
