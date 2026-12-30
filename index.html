@@ -1341,13 +1341,33 @@ const label=w=>w.k=='skin'?`👕 ${SKIN_TIER[w.v[1]]} 스킨 · ${SKINS[w.v[0]][
 const take=(w)=>{if(w.k=='box')return open_('대형닻상자',3,'🧰')();
  if(w.k=='skin'){const[ch,s]=w.v;G.skins=G.skins||{};if(hasSkin(ch,s)){G.gm+=SKIN_PRICE[s]>>1;alert('이미 있는 스킨이라 진주 '+(SKIN_PRICE[s]>>1)+'개를 받았어요.')}else{G.skins[ch*10+s]=1;return skinCut(ch,s)}}
  else G[w.k]+=w.v};
-window.passScreen=()=>{const p=pass(),got=Math.floor(p.xp/STEP_XP),head=document.createElement('b');head.style.whiteSpace='pre-line';
- const end=new Date(new Date().getFullYear(),new Date().getMonth()+1,1),days=Math.ceil((end-Date.now())/864e5);
- head.textContent=`${p.m%100}월 시즌 · ${days}일 남음\n${got}/${TIERS}단계 · ${got<TIERS?'다음까지 '+(STEP_XP-p.xp%STEP_XP)+' XP':'완료!'}\n승리 30 · 무승부 20 · 패배 15 XP (친선 제외)`;
- const rows=[];if(!p.prem){const b=el(`🌟 골든 짭패스 열기<br><small>🦪 ${PRICE} · 전설 스킨까지</small>`,()=>{if(G.gm<PRICE)return;G.gm-=PRICE;p.prem=1;save();passScreen()});b.disabled=G.gm<PRICE;b.style.background='#fde047';rows.push(b)}
- for(let n=1;n<=TIERS;n++)for(const prem of[0,1]){const w=reward(n,prem),done=(prem?p.p:p.f)[n],ok=got>=n&&(!prem||p.prem);
-  const b=el(`${n}단계 ${prem?'🌟':'🆓'} ${label(w)} ${done?'✅':ok?'받기':'🔒'}`,()=>{(prem?p.p:p.f)[n]=1;const m=take(w);save();passScreen();if(m)cut(...m)});b.disabled=done||!ok;if(prem)b.style.borderBottomColor='#eab308';rows.push(b)}
- screen('짭패스',head,...rows,el('← 항구',lobby))};
+window.passScreen=()=>{const p=pass(),got=Math.floor(p.xp/STEP_XP),end=new Date(new Date().getFullYear(),new Date().getMonth()+1,1),ms=end-Date.now(),old=document.querySelector('.bp .trk'),keep=old?old.scrollLeft:null;
+ const mk=(c,h,t='div')=>{const e=document.createElement(t);e.className=c;e.innerHTML=h||'';return e},ICON={co:'🪙',pp:'💠',gm:'🦪',box:'🧰'};
+ const skinArt=(ch,s)=>window.skinPic?`<img src="${window.skinPic(ch,s)}" alt="">`:'<i>👕</i>';
+ const face=w=>w.k=='skin'?skinArt(...w.v)+`<b>${SKINS[w.v[0]][w.v[1]-1].n}</b>`:`<i>${ICON[w.k]}</i><b>${w.k=='box'?'대형닻상자':w.v}</b>`;
+ screen('짭패스');const root=mk('bp');ui.append(root);
+ const top=mk('top');top.append(el('‹',lobby),mk('tk','🎫'),mk('ss',`<b>${p.m%100}월 시즌</b><small>⏱ ${Math.floor(ms/864e5)}일 ${Math.floor(ms/36e5)%24}시간</small>`),
+  mk('xp',`<s style="width:${got<TIERS?p.xp%STEP_XP/STEP_XP*100:100}%"></s><span>XP ${got<TIERS?p.xp%STEP_XP+'/'+STEP_XP:'완료'}</span>`),mk('gem',`🦪 ${G.gm}`),el('⌂',lobby));
+ const mid=mk('mid'),trk=mk('trk'),hero=mk('hero',skinArt(...reward(TIERS,1).v)+`<small>${p.prem?'✅ 골든 짭패스 사용 중':TIERS+'단계 보상'}</small>`);
+ if(!p.prem){const b=el(`🌟 골든 열기<br>🦪 ${PRICE}`,()=>{if(G.gm<PRICE)return;G.gm-=PRICE;p.prem=1;save();passScreen()});b.disabled=G.gm<PRICE;hero.append(b)}
+ for(let n=1;n<=TIERS;n++){const col=mk('col');
+  for(const prem of[1,0]){const w=reward(n,prem),done=(prem?p.p:p.f)[n],ok=got>=n&&(!prem||p.prem)&&!done;
+   const b=el(face(w)+(done?'<em>✔</em>':ok?'<u>받기</u>':prem&&!p.prem?'<u>🔒</u>':''),()=>{(prem?p.p:p.f)[n]=1;const m=take(w);save();passScreen();if(m)cut(...m)});
+   b.disabled=!ok;b.className=(prem?'pr':'fr')+(done?' done':ok?' ok':'');col.append(b);if(prem)col.append(mk('line'+(got>=n?' on':''),`<span>${n}</span>`))}
+  trk.append(col)}
+ mid.append(hero,trk);root.append(top,mid);if(!p.prem&&innerWidth<=600){const b=el(`🌟 골든 짭패스 열기 · 🦪 ${PRICE}`,()=>{if(G.gm<PRICE)return;G.gm-=PRICE;p.prem=1;save();passScreen()});b.disabled=G.gm<PRICE;b.style.cssText='background:#fde047;margin:8px';root.append(b)}
+ trk.scrollLeft=keep??Math.max(0,(got-1)*(trk.firstChild.offsetWidth+10))};
+if(!document.getElementById('bpcss')){const st=document.createElement('style');st.id='bpcss';st.textContent=`
+.bp{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;background:radial-gradient(circle at 50% 45%,#0ea5e9,#1e3a8a 75%);color:#fff;font-weight:700;text-shadow:0 2px 0 #0008;padding-top:env(safe-area-inset-top,0px)}
+.bp button{width:auto;max-width:none;margin:0;font-weight:800}.bp .top{display:flex;align-items:center;gap:8px;padding:6px 8px;background:#06121f;white-space:nowrap}.bp .top button{padding:4px 14px;font-size:22px}.bp .tk{font-size:28px}.bp .ss b,.bp .ss small{display:block;font-size:12px}
+.bp .xp{position:relative;flex:1;min-width:60px;height:22px;background:#24344d;border-radius:6px;overflow:hidden}.bp .xp s{position:absolute;inset:0 auto 0 0;background:#fbbf24}.bp .xp span{position:relative;font-size:13px}
+.bp .mid{flex:1;display:flex;min-height:0}.bp .hero{width:24%;max-width:240px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;padding:4px}.bp .hero img{width:100%}.bp .hero button{background:#fde047}
+.bp .trk{flex:1;display:flex;gap:10px;overflow:auto;padding:10px 6px;align-items:center}.bp .col{flex:none;width:112px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.bp .col button{position:relative;width:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px;color:#fff;border:3px solid #0b1b3a;border-radius:10px;transform:skewX(-3deg);opacity:1}
+.bp .pr{height:148px;background:linear-gradient(#b45309,#f59e0b)}.bp .fr{height:110px;background:linear-gradient(#1d4ed8,#3b82f6)}.bp .col i{font-style:normal;font-size:40px}.bp .col img{width:72px;height:72px}.bp .col b{font-size:12px}
+.bp .col .ok{border-color:#4ade80;box-shadow:0 0 12px #4ade80}.bp .col .done{filter:brightness(.75)}.bp em{position:absolute;top:-10px;left:-8px;font-style:normal;font-size:38px;color:#4ade80;-webkit-text-stroke:2px #052e16}.bp u{text-decoration:none;background:#0008;border-radius:6px;padding:0 8px;font-size:12px}
+.bp .line{align-self:stretch;margin:0 -5px;height:8px;background:#334155;display:flex;justify-content:center;align-items:center}.bp .line.on{background:#fbbf24}.bp .line span{background:#475569;border:3px solid #0b1b3a;border-radius:50%;width:30px;height:30px;line-height:30px;text-align:center}.bp .line.on span{background:#f59e0b}
+@media(max-width:600px){.bp .hero{display:none}.bp .col .hb{display:block}}`;document.head.append(st)}
 window.passGrant=(kind,n)=>{const p=pass();if(kind=='xp')p.xp=Math.min(TIERS*STEP_XP,p.xp+n);
  else if(p.prem){G.gm+=PRICE;alert('이미 골든 짭패스가 있어 진주 '+PRICE+'개를 받았어요.')}else p.prem=1};
 window.passReady=()=>{const p=pass(),got=Math.floor(p.xp/STEP_XP);for(let n=1;n<=got;n++)if(!p.f[n]||p.prem&&!p.p[n])return true;return false};
