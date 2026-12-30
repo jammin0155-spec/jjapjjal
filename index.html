@@ -848,6 +848,9 @@ SKIN_TIER.push('특별');SKIN_COL.push('#a78bfa');SKIN_PRICE.push(250);
 {const TH=[['심해왕','#0f4c81','crown,cape','#38bdf8','🫧','🔱'],['불꽃 해적','#b91c1c','flame,belt','#f97316','🔥','💥'],['은하수','#4c1d95','halo,wings','#c4b5fd','✨','🌌'],
  ['네온','#0e7490','antenna,pack','#22d3ee','⚡','💠'],['황금','#b45309','tophat,pads','#fde047','🪙','⭐'],['서리','#60a5fa','antler,scarf','#e0f2fe','❄️','🧊'],['유령','#134e4a','horns,mask','#4ade80','👻','🟢']];
  CH.forEach((h,i)=>{if(!SKINS[i]||SKINS[i].length>3)return;const[t,col,acc,c,a,b]=TH[i%TH.length];SKINS[i][3]={n:t+' '+h.n,tier:4,col,acc:acc.split(','),wep:(SKINS[i][2]||{}).wep,fx:[c,a,b]}})}
+// 폭죽 선원 특별 스킨: 호박등 불꽃선원 (자체 디자인)
+const PUMP=CH.findIndex(h=>h.n=='폭죽 선원');
+SKINS[PUMP][3]={n:'호박등 불꽃선원',tier:4,col:'#c2560c',acc:[],wep:(SKINS[PUMP][2]||{}).wep,fx:['#ff7a18','🎃','🎆']};
 const skinDef=(ch,s)=>s&&SKINS[ch]&&SKINS[ch][s-1];
 const mySkin=ch=>(G.skin&&G.skin[ch])||0;
 const hasSkin=(ch,s)=>!!(G.skins&&G.skins[ch*10+s]);
@@ -1087,7 +1090,34 @@ function eagleGLB(){if(!eglGeo){const bin=t=>Uint8Array.from(atob(t),ch=>ch.char
  const g=new T.Group(),inner=new T.Group(),r={tail:new T.Group()};inner.scale.set(52,52,52);inner.position.set(0,37,0);inner.rotation.y=Math.PI/2;
  for(const k in eglGeo){const p=r[k]=new T.Group(),m=new T.Mesh(eglGeo[k],eglMat),[x,y,z]=EGP[k];p.position.set(x,y,z);m.position.set(-x,-y,-z);p.add(m);inner.add(p)}
  g.add(inner);g.arm=new T.Group();g.add(g.arm);g.kind='none';g.userData.phx=r;return g}
-function model(ch,col,sk){if(sk==4&&ch!=2){const h=hero4(ch);if(h)return h}if(ch==2&&sk==3)return phoenixGLB();if(ch==2&&sk==4)return eagleGLB();const d=skinDef(ch,sk);if(d)col=d.col;const g=new T.Group();let[h,w]=SPEC[ch]||SPEC[0];if(d&&d.wep)w=d.wep;
+// 호박등 불꽃선원: 호박 등불 머리 + 줄무늬 선원복 + 등에 멘 폭죽
+function pumpGLB(){const g=new T.Group(),body=new T.Group(),P=(k,c,w,h,d,x,y,z,rx=0,rz=0)=>add(body,k,c,w,h,d,x,y,z,rx,rz);
+ for(const s of[-1,1]){P('b','#3f2a1d',17,9,12,3,5,s*9);P('c','#1e3a8a',10,14,10,0,15,s*9);
+  P('c','#f8fafc',8,20,8,2,36,s*21,s*-.5);P('s','#f2c9a0',10,10,10,4,27,s*27)}
+ ['#1e3a8a','#f8fafc','#1e3a8a','#f8fafc','#1e3a8a'].forEach((c,i)=>P('c',c,32-i,5,32-i,0,24+i*5,0));
+ // 호박 머리: 골이 지도록 여러 덩이를 겹침
+ for(let i=0;i<8;i++){const q=i*Math.PI/4;P('s','#f97316',27,34,27,Math.cos(q)*8,64,Math.sin(q)*8)}
+ const lit=(k,w,h,d,x,y,z,rx=0)=>{P(k,'#fde047',w,h,d,x,y,z,rx).material=new T.MeshBasicMaterial({color:'#fde047'})};
+ for(const s of[-1,1])lit('k',3,9,9,21,68,s*8);
+ for(let i=-3;i<=3;i++)lit('b',3,4,4.5,21.5,i%2?55:58,i*3.6);
+ // 선원 모자
+ P('c','#f8fafc',26,8,26,-2,83,0);P('c','#1e3a8a',27,3,27,-2,80,0);P('s','#ef4444',7,7,7,-2,89,0);
+ // 등에 멘 폭죽 세 발
+ [-1,0,1].forEach(s=>{P('c',s?'#ef4444':'#a855f7',7,30,7,-21,40+(s?0:5),s*10,s*.3);P('k','#fde047',10,10,10,-21,60+(s?0:5),s*14.6,s*.3)});
+ // 손에 든 불꽃 막대
+ P('c','#78350f',2.5,24,2.5,9,35,29,0,-.5);lit('s',7,7,7,15,46,29);
+ g.add(body);g.arm=new T.Group();g.add(g.arm);g.kind='none';g.userData.pump={body};return g}
+// 통통 걸음: 달릴 때 앞으로 기울고, 쏘면 반동, 필살기는 점프 회전
+function pumpMove(u,m){const now=performance.now(),d=m.userData.pump;
+ if(d.x!==undefined&&Math.hypot(u.x-d.x,u.y-d.y)>.5)d.moved=now;d.x=u.x;d.y=u.y;
+ d.w=(d.w||0)*.85+(now-(d.moved||-1e9)<120?.15:0);
+ const b=d.body;b.position.y=2+Math.sin(now/260)*2.5*(1-d.w);b.rotation.set(Math.sin(now/110)*.07*d.w,0,-.24*d.w);
+ const k=(now-m.at)/(m.big?700:260);
+ if(k>=0&&k<1){const w=Math.sin(Math.PI*k);
+  if(m.big){m.rotation.y+=k*Math.PI*4;m.position.y+=55*w;m.scale.setScalar(1+.3*w)}
+  else{b.rotation.z+=.38*w;m.position.x-=Math.cos(u.a)*11*w;m.position.z-=Math.sin(u.a)*11*w;m.scale.set(1+.1*w,1-.12*w,1+.1*w)}}
+ else m.big=0}
+function model(ch,col,sk){if(ch==PUMP&&sk==4)return pumpGLB();if(sk==4&&ch!=2){const h=hero4(ch);if(h)return h}if(ch==2&&sk==3)return phoenixGLB();if(ch==2&&sk==4)return eagleGLB();const d=skinDef(ch,sk);if(d)col=d.col;const g=new T.Group();let[h,w]=SPEC[ch]||SPEC[0];if(d&&d.wep)w=d.wep;
  for(const s of[1,-1]){add(g,'c','#1f2937',9,14,9,0,7,s*8);add(g,'s',col,11,11,11,4,30,s*19)}
  add(g,'c',col,30,30,30,0,28,0);add(g,'s','#f2c9a0',32,32,32,0,54,0);for(const s of[1,-1])add(g,'s','#111',5,6,5,15,56,s*7);
  // 전설 스킨은 머리 장식이 모자를 대신함
@@ -1139,7 +1169,7 @@ const eagleMove=(u,m,now)=>{const d=m.userData;
  eaglePose(m,d.walk,d.phase,kick,m.big)};
 const motion=(u,m,ch)=>{const now=performance.now();
  if((u.sc||0)!==m.sc){m.sc=u.sc||0;m.at=now;m.big=1}else if((u.ac||0)!==m.ac){m.ac=u.ac||0;if(!m.big||now-m.at>500){m.at=now;m.big=0}}
- m.rotation.z=0;m.scale.setScalar(1);if(m.userData.phx)return phxMove(u,m);if(m.userData.eagle)return eagleMove(u,m,now);const type=(CH[ch]&&CH[ch].a||[])[0],melee=type=='m'||botShape({ch})[0]=='a',lob=type=='L'||botShape({ch})[0]=='l';
+ m.rotation.z=0;m.scale.setScalar(1);if(m.userData.phx)return phxMove(u,m);if(m.userData.pump)return pumpMove(u,m);if(m.userData.eagle)return eagleMove(u,m,now);const type=(CH[ch]&&CH[ch].a||[])[0],melee=type=='m'||botShape({ch})[0]=='a',lob=type=='L'||botShape({ch})[0]=='l';
  const k=(now-m.at)/(m.big?600:melee?340:lob?420:240);if(k>=1){m.big=0;return}
  const w=Math.sin(Math.PI*k),dir=ch%2?1:-1;let f=0;
  if(m.big){m.rotation.y+=dir*k*Math.PI*4;m.position.y+=45*w;m.scale.setScalar(1+.35*w)}
@@ -1224,7 +1254,8 @@ function deco(){const now=performance.now()/1000;
   for(let i=0;i<9;i++){const g=(f.a||0)-h+2*h*i/8,d=f.r*(.35+.65*k),X=f.x+Math.cos(g)*d,Z=f.y+Math.sin(g)*d;if(pierce()||!WALL.some(w=>inBox(X,Z,w)))part2(st,X,Z,k,i)}}
  // 도깨비등 갈매기: 쏜 방향을 따라 초록 불길이 타오름
  ghostFire(now);
- for(const s of shots){if(isGhost(s))continue;
+ pumpFx(now);
+ for(const s of shots){if(isPump(s))continue;if(isGhost(s))continue;
    if(s.icon)continue;const ch=s.own===me?G.ch:s.ghost?s.ch:s.own.ch,st=STYLE[ch],vx=s.dx??s.vx,vy=s.dy??s.vy,a=Math.atan2(vy,vx);if(!st)continue;
   for(let j=1;j<(s.big?5:3);j++)part2(st,s.x-Math.cos(a)*j*24,s.y-Math.sin(a)*j*24,((now*2.5+j*.3)%1),j)}}
 const ball_=new T.SphereGeometry(1,28,20),bowl=new T.SphereGeometry(1,20,10,0,Math.PI*2,Math.PI/2,Math.PI/2);
@@ -1245,7 +1276,7 @@ const fx3=()=>{fxg.clear();const now=performance.now()/1000;
  for(const p of traps)trap(p.x,p.y,FXS[G.ch][0],FXS[G.ch][2]);
  for(const b of lobs)lobbed(FXS[G.ch][1],FXS[G.ch][0],b.sx,b.sy,b.x,b.y,b.r,Math.max(0,Math.min(1,1-b.t/b.max)));
  for(const b of bl)lobbed(FXS[b.u.ch][1],'#f87171',b.sx,b.sy,b.x,b.y,b.r,Math.max(0,Math.min(1,1-b.t/.7)));
- for(const s of shots){const mine=s.own===me,ch=mine?G.ch:s.ghost?s.ch:s.own.ch,[col,g]=FXS[ch]||FXS[0],c=ch?col:s.own.col||'#ffffff';
+ for(const s of shots){if(isPump(s))continue;const mine=s.own===me,ch=mine?G.ch:s.ghost?s.ch:s.own.ch,[col,g]=FXS[ch]||FXS[0],c=ch?col:s.own.col||'#ffffff';
   if(s.icon)continue;if(s.trap){trap(s.x,s.y,col,FXS[ch][2]);continue}if(s.lob){const l=s.lob;lobbed(g,col,l.sx,l.sy,s.x,s.y,l.r,l.k);continue}
   if(s.hook)seg(ch?c:'#444444',s.own.x,s.own.y,s.x,s.y,30,7);
   const r=s.big?30:18,vx=s.dx??s.vx,vy=s.dy??s.vy,a=Math.atan2(vy,vx);part('s',c,1,r,r,r,s.x,30,s.y);part('s',c,.3,r*1.8,r*1.8,r*1.8,s.x,30,s.y);
@@ -1258,8 +1289,39 @@ const fx3=()=>{fxg.clear();const now=performance.now()/1000;
    for(let i=0;i<=8;i++){const an=f.a-h+h*i/4,R=f.r*(.45+.55*k);const bl_=part('k',i%2?c:'#ffffff',o,14,30+22*Math.sin(i/8*Math.PI),14,f.x+Math.cos(an)*R,28,f.y+Math.sin(an)*R);bl_.rotation.set(0,-an,-.6)}continue}
   if(f.x===undefined)continue;const R=(f.r||70)*(.3+.7*k);ring(c,f.x,f.y,R,14,o);ring('#ffffff',f.x,f.y,R*.6,30,o);
   for(let i=0;i<8;i++)part('k',c,o,13,44*o+8,13,f.x+Math.cos(i*.785)*R*.8,18+30*k,f.y+Math.sin(i*.785)*R*.8)}};
+// 호박등 불꽃선원 전용 이펙트: 픽셀 호박탄 · 사각 불꽃놀이 · 도는 꼬마 호박
+const PC=['#ff7a18','#a855f7','#84cc16','#fde047'];
+const isPumpU=u=>!!u&&(u===me?G.ch:u.ch)==PUMP&&(u===me?me.skin:u.skin)==4;
+const isPump=s=>!s.icon&&!s.ghost&&!s.lob&&!s.trap&&isPumpU(s.own);
+const px=(c,o,X,Y,Z,n)=>part('b',c,Math.max(.1,o),n,n,n,X,Y,Z);
+const jack=(X,Y,Z,g,n)=>{const f=Math.cos(g),h=Math.sin(g),at=(a,y,b,c,w,ht)=>part('b',c,1,n*.08,ht*n,w*n,X+f*a*n-h*b*n,Y+y*n,Z+h*a*n+f*b*n).rotation.y=-g;
+ part('b','#ff7a18',1,n,n*.82,n,X,Y,Z).rotation.y=-g;part('b','#4d7c0f',1,n*.18,n*.3,n*.18,X,Y+n*.55,Z);
+ for(const s of[-1,1])at(.52,.14,s*.22,'#fff3a0',.18,.18);at(.52,-.2,0,'#fff3a0',.56,.12);for(const s of[-1,1])at(.52,-.12,s*.28,'#fff3a0',.12,.14)};
+const tracked=new Map();let bursts=[],pumpMatch=null;
+const pumpFx=now=>{if(pumpMatch!==me){pumpMatch=me;tracked.clear();bursts=[]}
+ const live=new Set(shots);
+ for(const s of shots){if(!isPump(s))continue;tracked.set(s,[s.x,s.y,!!s.big]);
+  const g=Math.atan2(s.dy??s.vy,s.dx??s.vx),f=Math.cos(g),h=Math.sin(g),n=s.big?34:23;
+  jack(s.x,34,s.y,g,n);light('#ff7a18',.8,s.x,34,s.y,n*4);
+  for(let j=1;j<=9;j++){const d=n*.5+j*12,side=Math.sin(now*16+j*2.1)*j*1.8;
+   px(PC[(j+Math.floor(now*14))%4],1-j*.09,s.x-f*d-h*side,34+Math.cos(now*11+j)*j,s.y-h*d+f*side,Math.max(3,13-j))}}
+ for(const[s,[X,Z,big]]of tracked)if(!live.has(s)){tracked.delete(s);if(bursts.length<24)bursts.push({x:X,z:Z,t:now,r:big?105:68})}
+ bursts=bursts.filter(b=>now-b.t<.55);
+ for(const b of bursts){const k=(now-b.t)/.55,o=1-k,e=1-(1-k)*(1-k);
+  light('#fde047',o*.8,b.x,36,b.z,b.r*(1+k));
+  for(let ringN=0;ringN<2;ringN++)for(let i=0;i<10;i++){const q=i*Math.PI/5+ringN*.31,R=b.r*e*(ringN?.58:1);
+   px(PC[(i+ringN*2)%4],o,b.x+Math.cos(q)*R,34+Math.sin(k*Math.PI)*(ringN?52:24),b.z+Math.sin(q)*R,(ringN?8:11)*o+2)}}
+ // 질주 뒤에 남는 도깨비 픽셀 불길
+ for(const t of fx)if(t.trail&&t.k==PUMP&&me.skin==4&&G.ch==PUMP)for(let j=0;j<4;j++){const q=(now*1.8+j/4)%1;
+  px(q<.4?'#fde047':q<.7?'#ff7a18':'#a855f7',1-q,t.x+Math.sin(j*4.7+t.x)*22,4+q*44,t.y+Math.cos(j*3.1+t.y)*22,13*(1-q)+3)}
+ // 꼬마 호박 세 개와 발밑 픽셀 고리
+ for(const u of U){if(u.box||u.hp<=0||!isPumpU(u)||u!==me&&hidden(u))continue;
+  for(let i=0;i<3;i++){const q=now*2.2+i*2.094;jack(u.x+Math.cos(q)*44,30+Math.sin(now*4+i*2)*9,u.y+Math.sin(q)*44,q,11)}
+  for(let i=0;i<16;i++){const q=-now*1.4+i*Math.PI/8;px(PC[i%2],.9,u.x+Math.cos(q)*34,3,u.y+Math.sin(q)*34,6)}
+  light('#ff7a18',.4,u.x,20,u.y,105);
+  const k=(now*.7)%1;for(let i=0;i<8;i++){const q=i*Math.PI/4;px(PC[i%4],1-k,u.x+Math.cos(q)*k*30,100+Math.sin(k*Math.PI/2)*22+Math.sin(q)*k*18,u.y,6*(1-k)+2)}}};
 // 전설 스킨 오라
-const aura=()=>{const now=performance.now()/1000;for(const u of U){if(u.box||u.hp<=0||u!==me&&hidden(u))continue;const ch=u===me?G.ch:u.ch,d=skinDef(ch,u===me?me.skin:u.skin);const e=d&&(d.tier>=3?d.fx:(window.EXTRA_FX||{})[ch*10+d.tier]);if(!e)continue;
+const aura=()=>{const now=performance.now()/1000;for(const u of U){if(u.box||u.hp<=0||u!==me&&hidden(u))continue;const ch=u===me?G.ch:u.ch,d=skinDef(ch,u===me?me.skin:u.skin);const e=d&&(d.tier>=3?d.fx:(window.EXTRA_FX||{})[ch*10+d.tier]);if(!e||isPumpU(u))continue;
   for(let i=0;i<3;i++){const a=now*2.5+i*2.09;icon(e[1],u.x+Math.cos(a)*36,24+Math.sin(now*3+i)*12,u.y+Math.sin(a)*36,20)}
   ring(e[0],u.x,u.y,30+4*Math.sin(now*6),5,.8)}};
 render3=()=>{
