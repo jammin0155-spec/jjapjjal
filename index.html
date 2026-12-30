@@ -74,7 +74,7 @@ let G={mode:0,map:0,t:0,co:0,pp:0,gm:30,got:0,ch:0,lv:[1,1]},SK=CH[0].sk,traps=[
 try{Object.assign(G,JSON.parse(localStorage.getItem('abrawl')))}catch(e){}
 G.lv=CH.map((_,i)=>G.lv[i]||1);G.own=G.own||{};G.best=Math.max(G.best||0,G.t);
 let lastR=G.co+G.pp+G.gm;
-const save=()=>{G.at=Date.now();setTimeout(()=>window.cloudPush&&cloudPush());const rs=G.co+G.pp+G.gm;if(rs>lastR)fx_coin();lastR=rs;try{localStorage.setItem('abrawl',JSON.stringify(G))}catch(e){}};
+const save=()=>{window.syncT&&syncT();G.at=Date.now();setTimeout(()=>window.cloudPush&&cloudPush());const rs=G.co+G.pp+G.gm;if(rs>lastR)fx_coin();lastR=rs;try{localStorage.setItem('abrawl',JSON.stringify(G))}catch(e){}};
 function size(){const r=devicePixelRatio||1;vw=innerWidth;vh=innerHeight;c.width=vw*r;c.height=vh*r;c.style.width=vw+'px';c.style.height=vh+'px';x.setTransform(r,0,0,r,0,0)}addEventListener('resize',size);size();
 // 태블릿에서 작업 표시줄·분할 화면으로 크기가 바뀐 뒤 버튼 층이 잘리는 것 방지
 const resync=()=>{size();setTimeout(size,250);setTimeout(size,800)};
@@ -1554,11 +1554,11 @@ const upBtn=(i,after)=>{const L=G.lv[i],co=60*L,pp=20*L,max=L>=11,has=owned(i);
  b.disabled=!has||max||G.co<co||G.pp<pp;return b};
 const info=i=>{state='ready';const h=CH[i],has=owned(i),L=G.lv[i],names=(h.sk||[]).map(v=>v&&v[0]).filter(v=>typeof v=='string');
  screen(h.n,add('div',face(i,mySkin(i),'200px'),'stage'),
-  add('div',`${h.d}<br>⚡ 레벨 ${L} / 11<br>❤️ 체력 ${Math.round(h.hp*(1+(L-1)*.06))}<br>🎯 ${names.join(' · ')||'기본 기술'}`,'stat'),
+  add('div',`${h.d}<br>🏆 ${(G.ct||{})[i]||0} · 프레스티지 ${prestige((G.ct||{})[i])}<br>⚡ 레벨 ${L} / 11<br>❤️ 체력 ${Math.round(h.hp*(1+(L-1)*.06))}<br>🎯 ${names.join(' · ')||'기본 기술'}`,'stat'),
   el(has?'✅ 선택':'🔒 아직 없어요',()=>{if(!has)return;G.ch=i;save();lobby()}),
   grid(el('👕 스킨',()=>window.skinScreen(i)),upBtn(i,()=>info(i))),el('← 목록',chars))};
 const chars=()=>{state='ready';
- const card=i=>{const h=CH[i];const c=el(`${face(i,mySkin(i),'100px')}<br>${h.n}<br><small>${owned(i)?'Lv.'+G.lv[i]:'🔒 잠김'}</small>`,()=>info(i));c.style.background=RC[h.r]||'#2563eb';c.style.filter=owned(i)?'':'grayscale(.8)';return c};
+ const card=i=>{const h=CH[i];const c=el(`${face(i,mySkin(i),'100px')}<br>${h.n}<br><small>${owned(i)?'Lv.'+G.lv[i]+' · 🏆 '+((G.ct||{})[i]||0)+(prestige((G.ct||{})[i])?' · ⭐'+prestige((G.ct||{})[i]):''):'🔒 잠김'}</small>`,()=>info(i));c.style.background=RC[h.r]||'#2563eb';c.style.filter=owned(i)?'':'grayscale(.8)';return c};
  const parts=[];
  for(const[title,has]of[['보유 캐릭터',true],['미보유 캐릭터',false]]){
   const list=CH.map((h,i)=>i).filter(i=>!!owned(i)==has).sort((a,b)=>CH[a].r-CH[b].r);if(!list.length)continue;
@@ -1629,5 +1629,37 @@ setInterval(()=>{if(!AC||AC.state!='running')return;
  const m=state=='play'?'battle':'lobby';if(m!=mode){mode=m;step=0;next=AC.currentTime+.1;out.disconnect();out=AC.createGain();out.gain.value=.45;out.connect(AC.destination)}
  const song=SONG[m],s=30/song.bpm;if(next<AC.currentTime)next=AC.currentTime+.05;
  while(next<AC.currentTime+.25){song.play(step,song.chords[Math.floor(step/8)%4],next,s);next+=s;step++}},80);
+})();
+</script><script>
+// ===== 캐릭터별 트로피 · 프레스티지 · 프로필의 보유 캐릭터 =====
+(()=>{
+const css=document.createElement('style');css.textContent=`
+.pg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;max-width:420px}.pg div{font-size:11px;line-height:1.5}
+.hex{display:flex;align-items:center;justify-content:center;aspect-ratio:1;font:30px serif;clip-path:polygon(50% 0,95% 25%,95% 75%,50% 100%,5% 75%,5% 25%)}
+.hex img{width:88%;height:88%}`;document.head.append(css);
+const COL=['#64748b','#7c3aed','#db2777','#f59e0b','#06b6d4','#ef4444'];
+window.prestige=t=>Math.floor((t||0)/1000);
+// 전체 트로피(G.t) = 캐릭터 트로피 합계. 달라진 만큼은 지금 고른 캐릭터에 반영
+window.syncT=()=>{G.ct=G.ct||{};let d=(G.t||0)-Object.values(G.ct).reduce((a,b)=>a+b,0);if(!d)return;
+ for(const i of[G.ch,...Object.keys(G.ct)]){const v=G.ct[i]||0,n=Math.max(0,v+d);d-=n-v;G.ct[i]=n;if(!d)break}};
+const over0=over;over=(...a)=>{const i=G.ch,before=prestige((G.ct||{})[i]),out=over0(...a);syncT();save();
+ if(prestige(G.ct[i])>before)setTimeout(()=>alert(`${CH[i].n} 프레스티지 ${prestige(G.ct[i])} 달성!`),1800);return out};
+window.badge=(i,t,skin)=>{const p=prestige(t),d=document.createElement('div');
+ d.innerHTML=`<span class="hex" style="background:${COL[Math.min(p,COL.length-1)]}">${window.skinPic?`<img src="${window.skinPic(i,skin||0)}">`:CH[i].ic}</span><b>${CH[i].n}</b><br>🏆 ${t||0}<br>${p?'⭐ 프레스티지 '+p:'일반'}`;return d};
+// list: [캐릭터번호, 트로피, 스킨]
+window.ownGrid=list=>{const g=document.createElement('div');g.className='pg';g.append(...list.sort((a,b)=>b[1]-a[1]).map(v=>badge(...v)));return g};
+const mineList=()=>(syncT(),CH.map((h,i)=>i).filter(i=>owned(i)).map(i=>[i,G.ct[i]||0,mySkin(i)]));
+// 친구가 볼 수 있게 보유 캐릭터를 올림
+let sent='';
+const publish=()=>{const u=window.firebase&&firebase.auth().currentUser;if(!u)return;const s=JSON.stringify(mineList());
+ if(u.uid+s===sent)return;sent=u.uid+s;firebase.database().ref('stats/'+u.uid+'/ch').set(s).catch(e=>console.warn(e))};
+setInterval(()=>{if(state!='play')try{publish()}catch(e){console.warn(e)}},3000);
+const profile0=window.profile;
+if(profile0)window.profile=async(id,name)=>{await profile0(id,name);
+ const h=ui.textContent;if(!h.includes('프로필'))return;let list;
+ if(!id)list=mineList();else try{list=JSON.parse((await firebase.database().ref('stats/'+id+'/ch').get()).val()||'[]').filter(v=>CH[v[0]]).map(v=>[+v[0],+v[1]||0,+v[2]||0])}catch(e){list=[];console.warn(e)}
+ const back=ui.querySelector('button'),t=document.createElement('b');t.textContent=list.length?`보유 캐릭터 ${list.length}/${CH.length}`:'보유 캐릭터 정보가 아직 없어요';
+ ui.insertBefore(t,back);ui.insertBefore(ownGrid(list),back)};
+syncT();save();
 })();
 </script></body></html>
