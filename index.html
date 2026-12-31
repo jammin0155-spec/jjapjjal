@@ -1385,6 +1385,8 @@ const findCh=name=>CH.findIndex(h=>flat(h.n)===flat(name));
 // '닉네임 종류 ...' 를 {k,n,label} 로 바꿈
 const parse=t=>{const m=t.match(/^\/주기\s+([가-힣a-zA-Z0-9_]{2,10})\s+(\S+)(?:\s+(.+))?$/);if(!m)return;
  const[,nick,type,rest='']=m,num=/^\d{1,6}$/.test(rest)?+rest:0;
+ if(type==='트로피'){const t=rest.trim().match(/^(?:(.+?)\s+)?([+\-=])(\d{1,6})$/);if(!t)return null;const ch=t[1]?findCh(t[1]):-1;if(t[1]&&ch<0)return null;
+  return{nick,k:{'+':'trp','-':'trm','=':'trs'}[t[2]],n:(ch+1)*10000000+ +t[3]+1,label:(ch<0?'전체':CH[ch].n)+' 트로피 '+t[2]+t[3]}}
  if(KEY[type])return num?{nick,k:KEY[type],n:num,label:type+' '+num}:null;
  if(type==='골든')return rest?null:{nick,k:'gold',n:1,label:'골든 짭패스'};
  if(type.toLowerCase()==='xp')return num?{nick,k:'xp',n:num,label:'짭패스 XP '+num}:null;
@@ -1393,7 +1395,7 @@ const parse=t=>{const m=t.match(/^\/주기\s+([가-힣a-zA-Z0-9_]{2,10})\s+(\S+)
  const byName=t=>{for(let ch=0;ch<CH.length;ch++){const i=(SKINS[ch]||[]).findIndex(d=>d&&flat(d.n)===flat(t));if(i>=0)return{nick,k:'skin',n:ch*10+i+1,label:CH[ch].n+' 스킨 · '+SKINS[ch][i].n}}return null};
  if(type==='스킨'){const hit=byName(rest);if(hit)return hit;const w=rest.trim().split(/\s+/),tier=TIER[w.pop()],ch=findCh(w.join(''));const i=ch>=0?SKINS[ch].findIndex(d=>d.tier===tier):-1;return i>=0?{nick,k:'skin',n:ch*10+i+1,label:CH[ch].n+' 스킨 · '+SKINS[ch][i].n}:null}
  return byName((type+' '+rest).trim())};
-window.cmd=async()=>{const t=(prompt('명령어\n/주기 닉네임 코인|PP|진주 수량\n/주기 닉네임 골든\n/주기 닉네임 xp 수량\n/주기 닉네임 캐릭터 이름\n/주기 닉네임 스킨이름')||'').trim();if(!t)return;
+window.cmd=async()=>{const t=(prompt('명령어\n/주기 닉네임 코인|PP|진주 수량\n/주기 닉네임 골든\n/주기 닉네임 xp 수량\n/주기 닉네임 캐릭터 이름\n/주기 닉네임 스킨이름\n/주기 닉네임 트로피 [캐릭터] +500 / -500 / =3000')||'').trim();if(!t)return;
  const g=parse(t);if(!g)return alert('형식이 달라요.\n예: /주기 친구닉네임 골든\n/주기 친구닉네임 xp 500\n/주기 친구닉네임 캐릭터 게 장군\n/주기 친구닉네임 스킨 닻잡이 전설\n/주기 친구닉네임 스킨 갈매기 특별\n(기본 캐릭터는 줄 필요가 없어요)');
  try{const db=firebase.database(),id=(await db.ref('nicks/'+g.nick).get()).val();if(!id)return alert('그런 닉네임이 없어요.');
   await db.ref('gifts/'+id).push({k:g.k,n:g.n});alert(g.nick+' 님에게 '+g.label+' 보냈어요.')}catch(e){alert('보내지 못했어요: '+(e.code||e.message))}};
@@ -1406,12 +1408,16 @@ const NAME={co:'🪙 코인',pp:'💠 PP',gm:'🦪 진주'};
 // 우편 이름. 알 수 없는 우편이면 null
 const title=g=>{const n=Number(g.n);if(!(n>0))return null;
  if(NAME[g.k])return NAME[g.k]+' '+n;
+ if(/^tr[pms]$/.test(g.k))return'🏆 트로피 조정';
  if(g.k==='gold')return'🌟 골든 짭패스';if(g.k==='xp')return'🎫 짭패스 XP '+n;
  if(g.k==='char')return CH[n-1]?CH[n-1].ic+' 캐릭터 '+CH[n-1].n:null;
  if(g.k==='skin'){const ch=Math.floor(n/10),d=skinDef(ch,n%10);return d?'👕 '+CH[ch].n+' 스킨 · '+d.n:null}
  return null};
 // 선물 적용. 연출할 것이 있으면 cut 항목을 돌려줌
 const apply=g=>{const n=Number(g.n);
+ if(/^tr[pms]$/.test(g.k)){window.syncT&&syncT();G.ct=G.ct||{};const ch=Math.floor(n/10000000)-1,v=n%10000000-1,old=G.t||0,cur=ch<0?old:G.ct[ch]||0;
+  const next=g.k==='trs'?v:Math.max(0,cur+(g.k==='trp'?v:-v));if(ch>=0)G.ct[ch]=next;G.t=ch<0?next:Math.max(0,old+next-cur);
+  G.best=G.t<old?Math.min(G.best||0,G.t):Math.max(G.best||0,G.t);alert('관리자가 트로피를 조정했어요: 🏆 '+old+' → '+G.t);return}
  if(NAME[g.k]){G[g.k]=(G[g.k]||0)+n;return}
  if(g.k==='xp')return window.passGrant('xp',n);
  if(g.k==='gold')return window.passGrant('gold');
@@ -1423,6 +1429,8 @@ const claim=async id=>{const g=mails[id];if(!g||!title(g))return;await firebase.
  const item=apply(g);save();return item};
 const take=async ids=>{if(busy)return;busy=true;const items=[];try{for(const id of ids){const it=await claim(id);if(it)items.push(it)}}catch(e){alert('받지 못했어요: '+(e.code||e.message))}busy=false;window.mailbox();
  if(items.length)cut('관리자 선물','🎁',items)};
+setInterval(async()=>{if(busy||state=='play'||!firebase.auth().currentUser)return;const ids=Object.keys(mails).filter(id=>/^tr[pms]$/.test(mails[id].k));if(!ids.length)return;
+ busy=true;try{for(const id of ids){await claim(id);delete mails[id]}if(ui.textContent.includes('출항'))lobby()}catch(e){console.warn(e)}busy=false},2000);
 window.mailbox=()=>{if(!firebase.auth().currentUser)return alert('먼저 Google 로그인을 해주세요.');
  const ids=Object.keys(mails).filter(id=>title(mails[id])),rows=ids.map(id=>el('🎁 관리자 선물 · '+title(mails[id])+'<br><small>눌러서 받기</small>',()=>take([id])));
  if(!rows.length){const b=document.createElement('b');b.textContent='받은 우편이 없어요';rows.push(b)}
