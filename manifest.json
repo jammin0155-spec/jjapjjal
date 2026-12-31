@@ -3,7 +3,7 @@
  "short_name": "짭짤난투",
  "start_url": "./",
  "scope": "./",
- "display": "standalone",
+ "display": "fullscreen",
  "background_color": "#0e7490",
  "theme_color": "#0e7490",
  "icons": [
@@ -19,5 +19,6 @@
    "type": "image/png",
    "purpose": "any maskable"
   }
- ]
+ ],
+ "orientation": "landscape"
 }

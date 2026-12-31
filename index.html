@@ -410,7 +410,7 @@ c.onpointermove=e=>{for(const k in touch){const t=touch[k];if(t.id!=e.pointerId)
 c.onpointerup=c.onpointercancel=e=>{for(const k in touch)if(touch[k].id==e.pointerId){const t=touch[k];delete touch[k];if(k=='S'&&e.type=='pointerup'){if(D(t.dx,t.dy)>.35)skill(t.k,Math.atan2(t.dy,t.dx),D(t.dx,t.dy));else if(!t.moved)skill(t.k)}if(k=='R'&&e.type=='pointerup')if(D(t.dx,t.dy)>.35)attack(Math.atan2(t.dy,t.dx),D(t.dx,t.dy));else if(!t.moved)attack()}};
 onkeydown=e=>{const k=e.code.replace('Key','').toLowerCase();keys[k]=1;if(k=='space')attack();if(k=='e')skill(4);const n=e.key-1;if(n>=0&&n<4)skill(n)};onkeyup=e=>delete keys[e.code.replace('Key','').toLowerCase()];
 reset();lobby();let last=performance.now();
-(function loop(now){const dt=Math.min(.05,((now||last)-last)/1000);last=now||last;requestAnimationFrame(loop);try{if(state=='play')update(dt);draw()}catch(e){console.error(e);let d=document.getElementById('err');if(!d){d=document.createElement('div');d.id='err';d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:9;background:#900;color:#fff;font:12px sans-serif;padding:4px;max-width:70%';document.body.append(d)}d.textContent='v39 오류: '+e.message}})();
+(function loop(now){const dt=Math.min(.05,((now||last)-last)/1000);last=now||last;requestAnimationFrame(loop);try{if(state=='play')update(dt);draw()}catch(e){console.error(e);let d=document.getElementById('err');if(!d){d=document.createElement('div');d.id='err';d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:9;background:#900;color:#fff;font:12px sans-serif;padding:4px;max-width:70%';document.body.append(d)}d.textContent='v40 오류: '+e.message}})();
 
 // 효과음
 let AC,NB,lastHurt=0,lastTick=0;
@@ -826,7 +826,7 @@ window.tutorial=()=>{G.tut=true;save();const md=G.mode;G.mode=0;ui.style.display
   else if(step==2&&me.cd.some(v=>v>0)){step=3;me.sp=1}
   else if(step==3&&me.sp<1)step=4;
   dummy.hp=dummy.max;me.hp=me.max;text.textContent=steps[step]},100)};
-</script><div style="position:fixed;right:4px;top:env(safe-area-inset-top,0px);z-index:9;color:#fff8;font:11px sans-serif;pointer-events:none">v39</div><script>
+</script><div style="position:fixed;right:4px;top:env(safe-area-inset-top,0px);z-index:9;color:#fff8;font:11px sans-serif;pointer-events:none">v40</div><script>
 // 스킨: [희귀이름,색] / [영웅이름,색,장식,무기] / [전설이름,색,장식,무기,이펙트색,이펙트글자]
 const SKIN_ROWS=[
 ['산호 닻잡이#fb7185','심해 잠수부#0ea5e9 pads,tank disc','황금 해적왕#fbbf24 crown,cape trident #fde047 👑'],
@@ -1800,4 +1800,63 @@ road=()=>{state='ready';const items=[];
  requestAnimationFrame(()=>{const s=focus||line.lastChild;if(s)line.scrollLeft=s.offsetLeft-line.offsetLeft-(line.clientWidth-s.offsetWidth)/2})};
 if(state=='ready')lobby();
 })();
-</script></body></html>
+</script><style>
+#lob{position:fixed;left:0;top:0;transform-origin:0 0;overflow:hidden;z-index:2;background:radial-gradient(ellipse at 50% 48%,#a5f3fc 0,#0891b2 28%,#0c4a6e 55%,#06142b 100%);text-align:center;color:#fff}
+#lob:after{content:'';position:absolute;left:30%;right:30%;bottom:88px;height:42px;border-radius:50%;background:#0004;z-index:-1}
+#ui #lob button.lb{position:absolute;margin:0;padding:2px;min-width:0;box-sizing:border-box;border:3px solid #020617;border-radius:12px;background:#334155;color:#fff;box-shadow:0 4px 0 #0008;font:900 14px/1.25 sans-serif;text-shadow:0 1px 2px #000;display:flex;flex-direction:column;align-items:center;justify-content:center;white-space:pre-line}
+#ui #lob button.lb i,#ui #lob button.lb img{font-size:30px;font-style:normal;line-height:1.15}
+#ui #lob button.lb.y{background:linear-gradient(#fde047,#f59e0b)}
+#ui #lob button.lb.play{font-size:38px;background:linear-gradient(#fde047,#eab308)}
+#lob .hero{position:absolute;left:50%;top:60px;bottom:100px;width:360px;transform:translateX(-50%);margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer}
+#lob .hero i img,#lob .hero img{width:270px!important;height:270px!important;object-fit:contain}
+#lob .hero i{font-size:170px;line-height:1.2;font-style:normal}
+#lob .cur{position:absolute;top:8px;right:136px;display:flex;gap:8px}
+#lob .cur span{background:#000b;border-radius:6px;padding:6px 12px;font:900 17px sans-serif}
+#lobmenu{position:absolute;inset:0;background:#020617ee;display:none;grid-template-columns:repeat(4,1fr);gap:10px;align-content:center;padding:30px 60px;z-index:5}
+#ui #lob #lobmenu button.lb{position:static;height:64px}
+</style>
+<script>
+// 가로 로비와 전체화면
+{const full=async()=>{try{if(document.fullscreenElement)return await document.exitFullscreen();await document.documentElement.requestFullscreen({navigationUI:'hide'});await screen_.orientation?.lock('landscape')}catch(e){console.warn(e)}};
+const screen_=window.screen,lobbyOld=lobby;let portraitOk=false;
+lobby=()=>{lobbyOld();const W=innerWidth,H=innerHeight;if(W<H&&portraitOk)return;
+ const all=[...ui.querySelectorAll('button')],hero=ui.querySelector('.hero'),used=new Set();
+ const take=re=>{const b=all.find(b=>!used.has(b)&&re.test(b.textContent));if(b)used.add(b);return b};
+ const s=Math.max(.3,Math.min(W/980,H/540)),root=document.createElement('div');root.id='lob';root.style.cssText=`width:${W/s}px;height:${H/s}px;transform:scale(${s})`;
+ const put=(b,pos,html,cls='')=>{if(!b)return;b.className='lb '+cls;b.style.cssText=pos;if(html!==undefined)b.innerHTML=html;root.append(b);return b};
+ const btn=(f)=>{const b=document.createElement('button');b.onclick=f;return b};
+ const play=take(/출항|플레이|시작/),mode=take(/🧭/),shop=take(/상점/),chars=take(/캐릭터/),mail=take(/수신함/),friends=take(/친구$/)||take(/🤝/),club=take(/클럽/),pass=take(/짭패스/),rank=take(/랭킹/),prof=take(/프로필/),log=take(/전투 기록/),party=take(/친선/),road=take(/트로피/),tut=take(/튜토리얼/),toggle=take(/더보기/);
+ const nick=String(window.myNick||G.nick||'선원').replace(/[<>&]/g,'');
+ put(prof||btn(()=>window.profile&&profile()),'left:52px;top:8px;width:150px;height:66px',`<i>⚓</i>${nick}`);
+ put(road||btn(()=>window.trophyRoad&&trophyRoad()),'left:212px;top:8px;width:160px;height:66px',`<span style="font-size:24px">🏆 ${G.t}</span>트로피 로드`);
+ put(rank,'left:382px;top:8px;width:70px;height:66px','<i>👑</i>랭킹');
+ const cur=document.createElement('div');cur.className='cur';for(const t of[`💠 ${G.pp}`,`🪙 ${G.co}`,`🦪 ${G.gm}`]){const d=document.createElement('span');d.textContent=t;cur.append(d)}root.append(cur);
+ const menu=document.createElement('div');menu.id='lobmenu';
+ put(btn(()=>menu.style.display='grid'),'right:12px;top:8px;width:54px;height:46px','☰');
+ put(btn(full),'right:74px;top:8px;width:54px;height:46px','⛶');
+ put(mail||btn(()=>alert('☰ 메뉴에서 Google 로그인을 먼저 해 주세요.')),'right:14px;top:96px;width:76px;height:64px',`<i>📬</i>수신함${window.mailCount?' 🔴':''}`);
+ put(friends||btn(()=>alert('☰ 메뉴에서 Google 로그인을 먼저 해 주세요.')),'right:14px;top:170px;width:76px;height:64px','<i>🤝</i>친구');
+ put(club,'right:14px;top:244px;width:76px;height:64px',`<i>🛡️</i>클럽${window.clubNew?' 🔴':''}`);
+ put(log,'right:14px;top:318px;width:76px;height:64px','<i>📜</i>기록');
+ put(tut||btn(()=>window.tutorial()),'left:52px;top:96px;width:76px;height:64px','<i>📘</i>배우기');
+ put(shop,'left:52px;top:170px;width:76px;height:64px','<i>🛒</i>상점','y');
+ put(chars,'left:52px;top:244px;width:76px;height:64px','<i>👥</i>캐릭터');
+ if(hero){root.append(hero);hero.onclick=()=>info(G.ch)}
+ put(party||btn(()=>window.party&&window.party()),'left:28%;top:250px;width:54px;height:48px','➕');
+ put(btn(()=>window.party?window.party():alert('서버에 연결하지 못했어요.')),'right:28%;top:250px;width:54px;height:48px','➕');
+ put(btn(()=>window.skinScreen&&skinScreen(G.ch)),'left:35%;top:330px;width:58px;height:44px','👕');
+ put(pass,'left:52px;bottom:14px;width:146px;height:88px',`<i>🎫</i>짭패스${window.passReady&&passReady()?' ❗':''}`);
+ put(btn(()=>alert('📅 오늘의 미션: 3판 플레이 '+Math.min(3,G.day&&G.day.n||0)+'/3\n완료하면 코인 +100')),'left:208px;bottom:14px;width:72px;height:82px','<i>📋</i>퀘스트','y');
+ put(mode,'right:246px;bottom:14px;width:300px;height:76px');
+ put(play,'right:14px;bottom:14px;width:220px;height:86px;font-size:36px',play&&/출항/.test(play.textContent)?'출항!':undefined,'play');
+ put(btn(()=>window.passScreen&&passScreen()),'right:14px;bottom:110px;width:220px;height:48px','🎁 ⭐ 🎫 다음 보상 보기','y');
+ for(const b of all)if(!used.has(b)&&b!==toggle){b.className='lb';b.style.cssText='';menu.append(b)}
+ menu.append(btn(()=>menu.style.display='none'));menu.lastChild.className='lb y';menu.lastChild.textContent='✕ 닫기';root.append(menu);
+ if(W<H){const tip=document.createElement('div');tip.style.cssText=`position:fixed;inset:0;z-index:20;background:#06142bfa;display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center;font:bold 20px sans-serif`;tip.innerHTML='<div style="font-size:60px">📱↔️</div>가로로 돌려 주세요';
+  for(const[t,f]of[['⛶ 전체화면으로 가로 전환',full],['세로로 계속하기',()=>{portraitOk=true;lobby()}]]){const b=btn(f);b.textContent=t;tip.append(b)}
+  ui.innerHTML='';ui.append(root,tip);return}
+ ui.innerHTML='';ui.append(root);ui.style.display='flex'};
+let t;addEventListener('resize',()=>{clearTimeout(t);t=setTimeout(()=>{if(state=='ready'&&ui.style.display!='none'&&ui.querySelector('#lob'))lobby()},200)});
+if(state=='ready'&&ui.querySelector('.hero'))lobby()}
+</script>
+</body></html>
