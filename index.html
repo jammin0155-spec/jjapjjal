@@ -414,7 +414,7 @@ c.onpointermove=e=>{for(const k in touch){const t=touch[k];if(t.id!=e.pointerId)
 c.onpointerup=c.onpointercancel=e=>{for(const k in touch)if(touch[k].id==e.pointerId){const t=touch[k];delete touch[k];if(k=='S'&&e.type=='pointerup'){if(D(t.dx,t.dy)>.35)skill(t.k,Math.atan2(t.dy,t.dx),D(t.dx,t.dy));else if(!t.moved)skill(t.k)}if(k=='R'&&e.type=='pointerup')if(D(t.dx,t.dy)>.35)attack(Math.atan2(t.dy,t.dx),D(t.dx,t.dy));else if(!t.moved)attack()}};
 onkeydown=e=>{const k=e.code.replace('Key','').toLowerCase();keys[k]=1;if(k=='space')attack();if(k=='e')skill(4);const n=e.key-1;if(n>=0&&n<4)skill(n)};onkeyup=e=>delete keys[e.code.replace('Key','').toLowerCase()];
 reset();lobby();let last=performance.now();
-(function loop(now){const dt=Math.min(.05,((now||last)-last)/1000);last=now||last;requestAnimationFrame(loop);try{if(state=='play')update(dt);draw()}catch(e){console.error(e);let d=document.getElementById('err');if(!d){d=document.createElement('div');d.id='err';d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:9;background:#900;color:#fff;font:12px sans-serif;padding:4px;max-width:70%';document.body.append(d)}d.textContent='v43 오류: '+e.message}})();
+(function loop(now){const dt=Math.min(.05,((now||last)-last)/1000);last=now||last;requestAnimationFrame(loop);try{if(state=='play')update(dt);draw()}catch(e){console.error(e);let d=document.getElementById('err');if(!d){d=document.createElement('div');d.id='err';d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:9;background:#900;color:#fff;font:12px sans-serif;padding:4px;max-width:70%';document.body.append(d)}d.textContent='v44 오류: '+e.message}})();
 
 // 효과음
 let AC,NB,lastHurt=0,lastTick=0;
@@ -572,6 +572,7 @@ window.friendScreen=async()=>{const u=firebase.auth().currentUser;if(!u)return a
    ...reqs.flatMap(r=>[el('✅ '+r.n+' 수락',()=>run(()=>accept(r.id))),el('✖ '+r.n+' 거절',()=>run(()=>db.ref('friendReq/'+me+'/'+r.id).remove()))]),
    label('내 친구 '+mine.length),
    ...mine.map(f=>el('⚔️ '+f.n+' 에게 도전',()=>window.challenge(f.id,f.n))),
+   ...mine.filter(f=>f.s=='🎮').map(f=>el('👀 '+f.n+' 관전',()=>window.watch(f.id,f.n))),
    ...mine.map(f=>el('📊 '+f.n+' 프로필',()=>window.profile(f.id,f.n))),
    ...mine.map(f=>el(f.s+' '+f.n+' · 삭제',()=>{if(confirm(f.n+' 님을 친구에서 삭제할까요?'))run(()=>db.ref().update({['friends/'+me+'/'+f.id]:null,['friends/'+f.id+'/'+me]:null}))})),
    el('🔄 새로고침',()=>window.friendScreen()),el('← 항구',lobby))
@@ -882,7 +883,7 @@ window.tutorial=()=>{G.tut=true;save();const md=G.mode;G.mode=0;ui.style.display
   else if(step==2&&me.cd.some(v=>v>0)){step=3;me.sp=1}
   else if(step==3&&me.sp<1)step=4;
   dummy.hp=dummy.max;me.hp=me.max;text.textContent=steps[step]},100)};
-</script><div style="position:fixed;right:4px;top:env(safe-area-inset-top,0px);z-index:9;color:#fff8;font:11px sans-serif;pointer-events:none">v43</div><script>
+</script><div style="position:fixed;right:4px;top:env(safe-area-inset-top,0px);z-index:9;color:#fff8;font:11px sans-serif;pointer-events:none">v44</div><script>
 // 스킨: [희귀이름,색] / [영웅이름,색,장식,무기] / [전설이름,색,장식,무기,이펙트색,이펙트글자]
 const SKIN_ROWS=[
 ['산호 닻잡이#fb7185','심해 잠수부#0ea5e9 pads,tank disc','황금 해적왕#fbbf24 crown,cape trident #fde047 👑'],
@@ -1972,4 +1973,39 @@ if(state=='ready')lobby();
 // Google 없이 바로 접속: 익명 로그인이 실패하면 다시 시도
 if(window.firebase){const join=()=>{const A=firebase.auth();if(!A.currentUser)A.signInAnonymously().catch(e=>console.warn('익명 로그인 실패',e.code))};
  addEventListener('online',join);let n=0;const t=setInterval(()=>{if(firebase.auth().currentUser||++n>5)return clearInterval(t);join()},4000)}
-</script></body></html>
+</script><script>
+// 친구 관전 (접속 상태 저장 공간을 사용: 보는 사람이 있을 때만 전송)
+if(window.firebase){let spec=null,viewers={},subs=[];
+const DB=p=>firebase.database().ref(p),uid=()=>firebase.auth().currentUser?.uid,r=Math.round;
+firebase.auth().onAuthStateChanged(u=>{for(const s of subs)s.off();subs=[];viewers={};if(!u)return;
+ const list=DB('friends/'+u.uid);subs.push(list);list.on('value',v=>{for(const id in v.val()||{}){if(id in viewers)continue;viewers[id]=0;
+  const w=DB('status/'+id+'/watch');subs.push(w);w.on('value',q=>viewers[id]=q.val()===u.uid?1:0,()=>{})}},()=>{})});
+// 내 화면 보내기
+let sent=false;
+const snap=()=>JSON.stringify({t:Date.now(),mode,map:Math.max(0,MAPS.findIndex(m=>m[1]===WALL)),st:state,me:U.indexOf(me),
+ u:U.map(u=>[r(u.x),r(u.y),+(u.a||0).toFixed(2),r(u.hp),r(u.max),u.team||0,u.col,u===me?G.ch:u.ch??-1,(u===me?me.skin:u.skin)||0,u===me?window.myNick||'':u.name||'',u.box?1:0,u.wait||0,u.star||0,u.gem||0]),
+ sh:shots.slice(0,40).map(s=>[r(s.x),r(s.y),(s.own&&s.own.col)||'#ffffff']),b:ball?[r(ball.x),r(ball.y)]:0,sc:typeof score=='undefined'?0:score,ck:clock,z:zone,gm:window.gemState?gemState():0});
+setInterval(()=>{if(!uid()||spec||!Object.values(viewers).some(Boolean))return;const live=state=='play';if(!live&&!sent)return;sent=live;
+ DB('status/'+uid()+'/w').set(snap()).catch(e=>console.warn(e))},200);
+// 친구 화면 보기
+const bar=document.createElement('div');bar.style.cssText='position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:12;display:none;gap:10px;align-items:center;background:#000d;color:#fff;padding:8px 14px;border-radius:14px;font:bold 15px sans-serif;white-space:nowrap';
+const label=document.createElement('span'),exit=document.createElement('button');exit.textContent='✕ 관전 종료';exit.style.cssText='padding:8px 12px;border-radius:10px';bar.append(label,exit);document.body.append(bar);
+const stop=msg=>{if(!spec)return;const s=spec;spec=null;s.ref.off();clearInterval(s.beat);DB('status/'+uid()+'/watch').remove().catch(()=>{});G.ch=s.ch;bar.style.display='none';window.netGuest=false;state='ready';lobby();if(msg)alert(msg)};
+exit.onclick=()=>stop();
+const start=w=>{const keep=[G.mode,G.map];G.mode=w.mode;G.map=w.map;ui.style.display='none';reset();[G.mode,G.map]=keep;window.friendly=true;window.netGuest=true;
+ spec.units=w.u.map(d=>{const u=unit(d[0],d[1],d[4],d[6]);u.net=1;u.box=!!d[10];u.sx=d[0];u.sy=d[1];return u});U=spec.units;me=U[w.me]||U[0];spec.on=true;bar.style.display='flex'};
+const apply=w=>{if(w.u.length!==spec.units.length){spec.on=false;return start(w)}U=spec.units;
+ w.u.forEach((d,i)=>{const u=U[i];if(Math.hypot(d[0]-u.x,d[1]-u.y)>250){u.x=d[0];u.y=d[1]}spec.to[i]=[d[0],d[1]];u.a=d[2];u.hp=d[3];u.max=d[4];u.team=d[5];u.col=d[6];u.ch=d[7]<0?undefined:d[7];u.skin=d[8];u.name=d[9];u.wait=d[11]||undefined;u.star=d[12];u.gem=d[13];u.inv=0});
+ if(w.me>=0&&w.u[w.me]){if(w.u[w.me][7]>=0)G.ch=w.u[w.me][7];me.skin=w.u[w.me][8]}
+ spec.shots=w.sh;score=w.sc||score;clock=w.ck;zone=w.z;if(w.gm&&window.gemApply)gemApply(w.gm);if(w.b&&ball){ball.x=w.b[0];ball.y=w.b[1];ball.own=null}};
+window.watch=(id,name)=>{if(!uid())return;stop();spec={ch:G.ch,to:[],on:false,last:Date.now(),t:0,ref:DB('status/'+id+'/w')};label.textContent='👀 '+name+' 관전 중';
+ const ask=()=>{DB('status/'+uid()+'/watch').set(id).catch(e=>console.warn(e));if(spec&&Date.now()-spec.last>10000)stop('친구의 게임 화면을 받지 못했어요. 친구가 최신 버전인지 확인해 주세요.')};
+ spec.beat=setInterval(ask,2000);ask();label.textContent='👀 '+name+' 관전 중';bar.style.display='flex';
+ spec.ref.on('value',q=>{if(!spec||!q.val())return;const w=JSON.parse(q.val());if(Date.now()-w.t>15000&&!spec.on)return;spec.last=Date.now();
+  if(w.st!=='play'){if(spec.on)stop('친구의 게임이 끝났어요.');return}if(!spec.on)start(w);apply(w)},e=>stop('관전할 수 없어요: '+e.code))};
+const up=update;update=dt=>{if(!spec||!spec.on)return up(dt);U=spec.units;U.forEach((u,i)=>{const t=spec.to[i];if(t){u.x+=(t[0]-u.x)*.3;u.y+=(t[1]-u.y)*.3}});
+ shots=(spec.shots||[]).map(([x,y,col])=>({x,y,vx:0,vy:0,t:1,dmg:0,ghost:1,dot:1,own:{col,team:-9}}));fx=fx.filter(f=>(f.t-=dt)>0)};
+const a0=attack;attack=(...v)=>{if(!spec)return a0(...v)};const s0=skill;skill=(...v)=>{if(!spec)return s0(...v)};
+const rs=reset;reset=(...a)=>{if(spec&&spec.on){spec.on=false}return rs(...a)}}
+</script>
+</body></html>
