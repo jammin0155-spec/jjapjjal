@@ -549,14 +549,14 @@ const apply=v=>{const str=JSON.stringify(tidy(JSON.parse(v.s)));muted=true;const
 setInterval(()=>{if(!pending||!ready||state=='play')return;const v=pending;pending=null;try{apply(v);lobby()}catch(e){console.warn(e)}},1000);
 let live=null;
 // 익명 로그인으로 바로 시작하고, 원하면 Google 계정을 연결해 진행도를 지킨다
-const fail=e=>alert('로그인 실패: '+e.code);
+const fail=e=>{window.loginError=e.code||e.message;if(!window.welcoming)alert('로그인 실패: '+window.loginError)};
 let fromAnon=false;
-window.account=async()=>{const A=firebase.auth(),g=new firebase.auth.GoogleAuthProvider();
+window.account=async()=>{window.loginError='';const A=firebase.auth(),g=new firebase.auth.GoogleAuthProvider();
  if(!user){try{await A.signInWithPopup(g);return'switching'}catch(e){return fail(e)}}
  if(!user.isAnonymous)return A.signOut();
  try{await user.linkWithPopup(g);alert('Google 계정에 연결했어요!');if(!window.welcoming)lobby();return'linked'}
  catch(e){if(e.code!='auth/credential-already-in-use')return fail(e);
-  if(!confirm('이미 사용한 적 있는 Google 계정이에요. 그 계정으로 바꿀까요?'))return;
+  if(!window.welcoming&&!confirm('이미 사용한 적 있는 Google 계정이에요. 그 계정으로 바꿀까요?'))return;
   // 지금의 임시(익명) 계정이 잡고 있는 닉네임은 바꾸기 전에만 풀 수 있다
   const old=window.myNick,uid=user.uid;
   if(old)try{await firebase.database().ref().update({['nicks/'+old]:null,['profiles/'+uid+'/nick']:null});window.myNick=null}catch(x){console.warn('닉네임 반납 실패',x.code)}
@@ -2159,7 +2159,7 @@ if(!G.tut&&!G.best){window.welcoming=true;const prev=lobby;let msg='',busy=false
    // 이미 Google 로그인 상태면 account()가 로그아웃해 버리므로 부르지 않는다
    const res=now&&!now.isAnonymous?'switching':await window.account();
    if(res==='linked'){window.welcoming=false;alert('이 Google 계정에는 예전 기록이 없어요. 튜토리얼부터 시작할게요.');return start()}
-   if(res!=='switching')return say('로그인이 끝나지 않았어요. 다시 눌러 주세요.');
+   if(res!=='switching')return say('로그인이 끝나지 않았어요. 다시 눌러 주세요.'+(window.loginError?' (오류: '+window.loginError+')':''));
    say('기록을 불러오는 중…');
    for(let i=0;i<60;i++){const u=A.currentUser;
     if(u&&!u.isAnonymous&&window.synced===u.uid){window.welcoming=false;
