@@ -550,27 +550,37 @@ setInterval(()=>{if(!pending||!ready||state=='play')return;const v=pending;pendi
 let live=null;
 // 익명 로그인으로 바로 시작하고, 원하면 Google 계정을 연결해 진행도를 지킨다
 const fail=e=>alert('로그인 실패: '+e.code);
+let fromAnon=false;
 window.account=async()=>{const A=firebase.auth(),g=new firebase.auth.GoogleAuthProvider();
- if(!user)return A.signInWithPopup(g).catch(fail);
+ if(!user){try{await A.signInWithPopup(g);return'switching'}catch(e){return fail(e)}}
  if(!user.isAnonymous)return A.signOut();
- try{await user.linkWithPopup(g);alert('Google 계정에 연결했어요!');lobby()}
+ try{await user.linkWithPopup(g);alert('Google 계정에 연결했어요!');if(!window.welcoming)lobby();return'linked'}
  catch(e){if(e.code!='auth/credential-already-in-use')return fail(e);
-  if(confirm('이미 사용한 적 있는 Google 계정이에요. 그 계정으로 바꿀까요?'))A.signInWithCredential(e.credential).catch(fail)}};
+  if(!confirm('이미 사용한 적 있는 Google 계정이에요. 그 계정으로 바꿀까요?'))return;
+  // 지금의 임시(익명) 계정이 잡고 있는 닉네임은 바꾸기 전에만 풀 수 있다
+  const old=window.myNick,uid=user.uid;
+  if(old)try{await firebase.database().ref().update({['nicks/'+old]:null,['profiles/'+uid+'/nick']:null});window.myNick=null}catch(x){console.warn('닉네임 반납 실패',x.code)}
+  fromAnon=true;
+  try{await A.signInWithCredential(e.credential);return'switching'}
+  catch(x){fromAnon=false;if(old&&!window.myNick)await window.regNick(old);return fail(x)}}};
 firebase.auth().onAuthStateChanged(async u=>{if(!u)firebase.auth().signInAnonymously().catch(e=>console.warn('익명 로그인 실패',e.code));user=u;ready=false;window.myNick=null;window.cloudName=u?()=>(window.myNick||'내 계정').replace(/[<>&]/g,''):null;
  if(live){live.off();live=null}pending=null;cloudStr='';
  if(u)try{const v=(await ref().get()).val();let linked;try{linked=localStorage.getItem('abrawl_uid')}catch(e){}
    const seen=getSeen();
    if(v&&v.s){if(linked!=u.uid||!seen){const d=JSON.parse(v.s);
-       if(same(v.s,JSON.stringify(G))||confirm('어느 기록을 쓸까요?\n\n[확인] 계정 기록: 🏆 '+d.t+' · 🪙 '+d.co+'\n[취소] 이 기기 기록: 🏆 '+G.t+' · 🪙 '+G.co))apply(v);
+       const fresh=!G.t&&!G.best&&!G.got;
+       if(same(v.s,JSON.stringify(G))||fresh||confirm('어느 기록을 쓸까요?\n\n[확인] 계정 기록: 🏆 '+d.t+' · 🪙 '+d.co+'\n[취소] 이 기기 기록: 🏆 '+G.t+' · 🪙 '+G.co))apply(v);
+       else if(fromAnon){if(!confirm('계정의 🏆 '+d.t+' 기록이 이 기기 기록으로 덮여 사라져요. 계속할까요?'))apply(v)}
        else if(linked&&linked!=u.uid)return firebase.auth().signOut()}
      else if(v.at!=seen)apply(v);else cloudStr=v.s}
-   ready=true;try{localStorage.setItem('abrawl_uid',u.uid)}catch(e){}
+   fromAnon=false;ready=true;try{localStorage.setItem('abrawl_uid',u.uid)}catch(e){}
    cloudPush();if(linked!=u.uid&&!u.isAnonymous)alert('계정에 저장됐어요!');
    live=ref();live.on('value',q=>{const n=q.val();if(n&&n.s&&n.at!=getSeen())pending=n})}
   catch(e){alert('계정 저장 실패: '+(e.code||e.message))}
  let ask=false;
  if(u)try{window.myNick=(await firebase.database().ref('profiles/'+u.uid+'/nick').get()).val();if(!window.myNick)await window.regNick(G.nick);ask=!window.myNick}catch(e){console.warn(e)}
- if(state!='play'){lobby();if(ask)window.setNick()}});
+ if(state!='play'){lobby();if(ask&&!window.welcoming)window.setNick()}
+ if(u&&!u.isAnonymous&&ready&&window.onSynced){const done=window.onSynced;window.onSynced=null;done(cloudStr!=''&&(G.t>0||G.best>0||G.got>0))}});
 window.regNick=async n=>{const u=firebase.auth().currentUser;if(!u||!/^[가-힣a-zA-Z0-9_]{2,10}$/.test(n||''))return false;
  const db=firebase.database(),old=window.myNick,up={['nicks/'+n]:u.uid,['profiles/'+u.uid+'/nick']:n};if(old===n)return true;if(old)up['nicks/'+old]=null;
  try{await db.ref().update(up)}catch(e){console.warn('닉네임 등록 실패',e.code);return false}window.myNick=n;return true};
@@ -818,7 +828,7 @@ const db=()=>window.firebase&&firebase.auth().currentUser&&firebase.database();
 const myId=()=>firebase.auth().currentUser.uid;
 const who=u=>u===me?(window.myNick||'나'):(u.name||'봇');
 const day=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
-const mission=()=>G.day&&G.day.d===day()?G.day.n:0;
+const mission=()=>G.day&&G.day.d===day()?G.day.n:0;window.mission=mission;
 const div=css=>{const d=document.createElement('div');d.style.cssText=css;document.body.append(d);return d};
 const feed=div('position:fixed;left:8px;top:calc(env(safe-area-inset-top,0px) + 60px);z-index:6;color:#fff;font:bold 13px sans-serif;text-shadow:0 1px 3px #000;pointer-events:none');
 const panel=div('position:fixed;inset:0;z-index:7;background:#0c2a3eee;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;font:18px sans-serif');
@@ -1616,7 +1626,7 @@ window.drawShip=u=>{const mine=u.team===me.team;x.save();x.globalAlpha=1;x.font=
 const season=()=>{const d=new Date();return d.getFullYear()*100+d.getMonth()+1};
 const pass=()=>{if(!G.pass||G.pass.m!==season())G.pass={m:season(),xp:0,prem:0,f:{},p:{}};return G.pass};
 window.passXP=r=>{const p=pass();p.xp=Math.min(TIERS*STEP_XP,p.xp+(r=='win'?30:r=='draw'?20:15));save()};
-const seasonSkin=s=>[(season()%100+s*7)%CH.length,s];
+const seasonSkin=s=>{let c=(season()%100+s*7)%CH.length;for(let i=0;i<CH.length&&!(SKINS[c]||[])[s-1];i++)c=(c+1)%CH.length;return[c,s]};
 const reward=(n,prem)=>{if(prem){if(n%10==0)return{k:'skin',v:seasonSkin(n/10)};if(n%5==0)return{k:'box',v:3};return n%2?{k:'co',v:60+n*4}:{k:'gm',v:6}}
  if(n%10==0)return{k:'box',v:3};if(n%5==0)return{k:'gm',v:8};return n%2?{k:'co',v:30+n*2}:{k:'pp',v:15+n}};
 const label=w=>w.k=='skin'?`👕 ${SKIN_TIER[skinTier(w.v[0],w.v[1])]} 스킨 · ${SKINS[w.v[0]][w.v[1]-1].n}`:w.k=='box'?'🧰 대형닻상자':`${{co:'🪙 코인',pp:'💠 PP',gm:'🦪 진주'}[w.k]} ${w.v}`;
@@ -1727,7 +1737,9 @@ const nickScreen=next=>{state='ready';const i=add('input','');i.maxLength=10;i.p
  i.style.cssText='font-size:18px;padding:12px;border-radius:10px;border:0;width:100%;max-width:340px';
  screen('어떻게 부를까요?',add('small','실명은 쓰지 마세요'),i,el('확인',()=>{const n=i.value.trim();
   if(!/^[가-힣a-zA-Z0-9_]{2,10}$/.test(n))return alert('한글·영문·숫자·_ 2~10자로 입력해 주세요.');
-  G.nick=n;save();if(!window.cloudName){window.myNick=n;next()}else window.regNick(n).then(ok=>{if(!ok)alert('이미 사용 중인 닉네임이에요.');else next()})}))};
+  G.nick=n;save();if(!window.cloudName){window.myNick=n;next()}else window.regNick(n).then(ok=>{if(!ok)alert('이미 사용 중인 닉네임이에요. 예전에 쓰던 내 닉네임이면 아래 Google 로그인을 눌러 주세요.');else next()})}));
+ const A=window.firebase&&firebase.auth().currentUser;
+ if(A&&A.isAnonymous)ui.append(el('☁️ 예전에 했어요 · Google 로그인',()=>window.account()))};
 
 // 연습 매치 (진주 쟁탈전)
 let practice=false;
@@ -1779,6 +1791,7 @@ const upBtn=(i,after)=>{const L=G.lv[i],co=60*L,pp=20*L,max=L>=11,has=owned(i);
  const b=el(!has?'🔒 강화 불가':max?'최대 레벨':`⬆️ Lv.${L+1} 강화<br><small>🪙 ${co} · 💠 ${pp}</small>`,()=>{
   if(!owned(i)||G.lv[i]>=11||G.co<co||G.pp<pp)return;G.co-=co;G.pp-=pp;G.lv[i]++;save();after()});
  b.disabled=!has||max||G.co<co||G.pp<pp;return b};
+window.info=i=>info(i);
 const info=i=>{state='ready';const h=CH[i],has=owned(i),L=G.lv[i],names=(h.sk||[]).map(v=>v&&v[0]).filter(v=>typeof v=='string');
  screen(h.n,add('div',face(i,mySkin(i),'200px'),'stage'),
   add('div',`${h.d}<br>🏆 ${(G.ct||{})[i]||0} · 프레스티지 ${prestige((G.ct||{})[i])}<br>⚡ 레벨 ${L} / 11<br>❤️ 체력 ${Math.round(h.hp*(1+(L-1)*.06))}<br>🎯 ${names.join(' · ')||'기본 기술'}`,'stat'),
@@ -1831,7 +1844,7 @@ const lobby0=lobby;lobby=()=>{practice=false;lobby0();if(!window.cloudName&&G.ni
  nav?.remove();ui.append(main,toggle,more,...[mode,play].filter(Boolean));
  if(play)play.classList.add('play')};
 
-if(state=='ready'){if(!G.tut&&!G.best)window.tutorial();else lobby()}
+if(state=='ready')lobby();
 })();
 </script><script>
 // ===== 배경음악 (직접 만든 곡): 로비는 가볍게, 전투는 웅장하게 =====
@@ -1972,7 +1985,7 @@ lobby=()=>{lobbyOld();const W=innerWidth,H=innerHeight;if(W<H&&portraitOk){
  put(btn(()=>window.team?window.team():alert('접속 중이에요. 잠시 후 다시 눌러 주세요.')),'right:28%;top:250px;width:54px;height:48px','➕');
  put(btn(()=>window.skinScreen&&skinScreen(G.ch)),'left:35%;top:330px;width:58px;height:44px','👕');
  put(pass,'left:52px;bottom:14px;width:146px;height:88px',`<i>🎫</i>짭패스${window.passReady&&passReady()?' ❗':''}`);
- put(btn(()=>alert('📅 오늘의 미션: 3판 플레이 '+Math.min(3,G.day&&G.day.n||0)+'/3\n완료하면 코인 +100')),'left:208px;bottom:14px;width:72px;height:82px','<i>📋</i>퀘스트','y');
+ put(btn(()=>alert('📅 오늘의 미션: 3판 플레이 '+Math.min(3,window.mission?mission():0)+'/3\n완료하면 코인 +100')),'left:208px;bottom:14px;width:72px;height:82px','<i>📋</i>퀘스트','y');
  put(mode,'right:246px;bottom:14px;width:300px;height:76px');
  put(play,'right:14px;bottom:14px;width:220px;height:86px;font-size:36px',play&&/출항/.test(play.textContent)?'출항!':undefined,'play');
  put(btn(()=>window.passScreen&&passScreen()),'right:14px;bottom:110px;width:220px;height:48px','🎁 ⭐ 🎫 다음 보상 보기','y');
@@ -2133,4 +2146,14 @@ const over0=over;over=(...a)=>{const mine=on&&state=='play',t=G.t,ct={...G.ct},o
 {const i=CH.findIndex(h=>h.n=='곰치 싸움꾼');SKINS[i]=SKINS[i]||[];SKINS[i].push({n:'슬라임 메카',tier:4,col:'#0ea5e9',acc:[],slime:1,fx:['#38bdf8','💧','💥']});
  // 스킨 등록 전에 만들어진 빈 그림을 버리고 로비를 다시 그림
  window.dropPic&&dropPic('c'+i+'s'+SKINS[i].length);if(state=='ready'&&ui.textContent.includes('출항'))lobby()}
+</script><script>
+// 첫 실행: 해 본 적 있는지 묻고 Google 로그인
+if(!G.tut&&!G.best){window.welcoming=true;const prev=lobby;
+ const start=()=>{window.welcoming=false;window.onSynced=null;window.tutorial()};
+ const ask=()=>{state='ready';screen('전에 해 본 적 있나요?',
+  el('☁️ 네, Google로 로그인할게요',async()=>{if(!window.account)return alert('서버에 연결하지 못했어요. 인터넷을 확인해 주세요.');
+   window.onSynced=had=>{window.welcoming=false;if(had){G.tut=true;save();lobby()}else start()};
+   if(await window.account()==='linked'){alert('이 Google 계정에는 예전 기록이 없어요. 튜토리얼부터 시작할게요.');start()}}),
+  el('🌱 아니요, 처음이에요',start))};
+ lobby=()=>{if(window.welcoming)return ask();prev()};ask()}
 </script></body></html>
