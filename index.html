@@ -1788,10 +1788,10 @@ const shop0=shop;shop=m=>{shop0(typeof m=='string'?m:undefined);const b=el('👕
 const lobby0=lobby;lobby=()=>{practice=false;lobby0();if(!window.cloudName&&G.nick)window.myNick=G.nick;
  const nav=ui.querySelector('nav'),bs=nav?[...nav.querySelectorAll('button')]:[],play=bs.find(b=>/플레이|출항|시작|▶/.test(b.textContent));
  const hero=ui.querySelector('.hero');if(hero){const n=add('b','');n.textContent=window.myNick||G.nick||'';hero.prepend(n);hero.style.cursor='pointer';hero.onclick=()=>info(G.ch)}
- const rest=bs.filter(b=>b!==play&&!/캐릭터|튜토리얼/.test(b.textContent)),mode=rest.find(b=>/🧭/.test(b.textContent));
+ const rest=bs.filter(b=>b!==play&&!/캐릭터|튜토리얼|프로필/.test(b.textContent)),mode=rest.find(b=>/🧭/.test(b.textContent));
  const more=grid(...rest.filter(b=>b!==mode),el('✏️ 닉네임',()=>window.cloudName?window.setNick():nickScreen(lobby)),);
  more.style.display='none';
- const main=grid(el('👥 캐릭터창',chars),el('🦪 연습 매치',intro));
+ const main=grid(el('⚔️ 경쟁전',()=>window.ranked()),el('👤 내 프로필',()=>window.profile()),el('👥 캐릭터창',chars),el('🦪 연습 매치',intro));
  const toggle=el('☰ 메뉴 더보기',()=>more.style.display=more.style.display=='none'?'grid':'none');
  nav?.remove();ui.append(main,toggle,more,...[mode,play].filter(Boolean));
  if(play)play.classList.add('play')};
@@ -2008,4 +2008,83 @@ const up=update;update=dt=>{if(!spec||!spec.on)return up(dt);U=spec.units;U.forE
 const a0=attack;attack=(...v)=>{if(!spec)return a0(...v)};const s0=skill;skill=(...v)=>{if(!spec)return s0(...v)};
 const rs=reset;reset=(...a)=>{if(spec&&spec.on){spec.on=false}return rs(...a)}}
 </script>
-</body></html>
+<script>
+// ===== 선원증(전투 카드) · 새 프로필 =====
+(()=>{
+const css=document.createElement('style');css.textContent=`
+.crew{width:230px;flex:none;border-radius:22px 22px 60px 22px;overflow:hidden;border:4px solid #fef3c7;background:linear-gradient(165deg,#0d9488,#0c4a6e 70%);color:#fff;text-align:left;box-shadow:0 10px 30px #0008}
+.crew header{all:unset;display:block;background:#fef3c7;color:#7c2d12;font-weight:800;font-size:12px;padding:4px 12px}
+.crew .face{height:170px;display:flex;justify-content:center;align-items:center;font:90px serif;background:radial-gradient(circle,#99f6e4aa,transparent 68%)}
+.crew .face img{width:180px;height:180px}.crew footer{background:#082f49;padding:8px 14px;line-height:1.5}
+.crew footer b{font-size:19px;color:#fde047;display:block}
+.prof{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;width:100%;max-width:720px;align-items:flex-start}
+.prof section{flex:1;min-width:280px;background:#08283fcc;border-radius:16px;padding:12px}
+.nums{display:flex;gap:8px;margin-bottom:10px}.nums div{flex:1;background:#0e4b6b;border-radius:12px;padding:8px;font-size:12px}.nums b{display:block;font-size:22px;color:#fde047}
+#vs{position:fixed;inset:0;z-index:30;background:#041c2cf2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;font-family:sans-serif;animation:vsin .35s}
+@keyframes vsin{from{opacity:0;transform:scale(1.15)}}
+#vs .others{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:92%;font-size:12px}#vs .others span{background:#0e4b6b;border-radius:10px;padding:4px 10px}`;document.head.append(css);
+const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
+const stars=list=>list.reduce((a,v)=>a+prestige(v[1]),0);
+// list: [캐릭터, 트로피, 스킨], main: 카드에 그릴 항목
+const card=(name,main,total,star,rc=G.card??-1)=>{const[i,t,sk]=main,o=make('div','crew'),face=make('div','face',CH[i].ic),foot=make('footer');
+ if(window.skinPic){const im=make('img');im.src=window.skinPic(i,sk);face.textContent='';face.append(im)}
+ foot.append(make('b','',name),make('div','',`${CH[i].ic} ${CH[i].n} · 🏆 ${t}`),make('div','',`전체 🏆 ${total} · ⭐ 프레스티지 ${star}`));
+ o.append(make('header','','⚓ 짭짤 선원증'+(window.rankTag&&rankTag(rc)?' · '+rankTag(rc):'')),face,foot);if(window.rankBg&&rankBg(rc))o.style.background=rankBg(rc);return o};
+const mine=()=>(syncT(),CH.map((h,i)=>i).filter(i=>owned(i)).map(i=>[i,G.ct[i]||0,mySkin(i)]));
+window.profile=async(id,name)=>{let v={},list;
+ try{if(id){v=(await firebase.database().ref('stats/'+id).get()).val()||{};
+   list=JSON.parse(v.ch||'[]').filter(a=>CH[a[0]]).map(a=>[+a[0],+a[1]||0,+a[2]||0])}
+  else{list=mine();const u=window.firebase&&firebase.auth().currentUser;if(u)v=(await firebase.database().ref('stats/'+u.uid).get()).val()||{}}}
+ catch(e){return alert('프로필을 불러오지 못했어요: '+(e.code||e.message))}
+ state='ready';list.sort((a,b)=>b[1]-a[1]);
+ const total=id?+v.t||0:G.t||0,who=id?name:window.myNick||G.nick||'나',c=v.c||{};
+ const fav=Object.keys(c).sort((a,b)=>c[b]-c[a])[0],main=(id?list.find(a=>a[0]==fav):list.find(a=>a[0]==G.ch))||list[0]||[0,0,0];
+ const wrap=make('div','prof'),right=make('section'),nums=make('div','nums'),title=make('b','',`보유 캐릭터 ${list.length}/${CH.length}`);
+ for(const[label,val]of[['전체 트로피','🏆 '+total],['프레스티지 합계','⭐ '+stars(list)],['승 · 패 · 무',`${+v.w||0} · ${+v.l||0} · ${+v.d||0}`]]){const d=make('div','',label);d.prepend(make('b','',val));nums.append(d)}
+ let all=false;const box=make('div'),draw=()=>box.replaceChildren(ownGrid(list.slice(0,all?list.length:8)));draw();
+ right.append(nums,title,box);if(list.length>8)right.append(el('더 보기',function(){all=!all;draw()}));
+ wrap.append(card(who,main,total,stars(list),id?+(v.rc??-1):G.card??-1),right);if(!id)right.append(el('🎴 전투 카드 꾸미기',()=>window.cards()));
+ screen(id?name+' 프로필':'내 프로필',wrap,el('← 뒤로',id?()=>window.friendScreen():lobby))};
+// 대결 시작 전 2.5초 선원증
+let hold=0,learning=false;
+const tut0=window.tutorial;if(tut0)window.tutorial=(...a)=>{learning=true;try{return tut0(...a)}finally{learning=false}};
+const reset0=reset;reset=(...a)=>{const out=reset0(...a);document.getElementById('vs')?.remove();hold=0;if(learning)return out;
+ hold=performance.now()+2500;
+ setTimeout(()=>{if(state!='play'||!me){hold=0;return}const list=mine(),o=make('div');o.id='vs';const others=make('div','others');
+  U.filter(u=>u!==me&&!u.box).forEach(u=>{const h=CH[u.ch]||CH[0];others.append(make('span','',`${me.team!==undefined&&u.team===me.team?'🔵':'🔴'} ${h.ic} ${u.name||h.n}`))});
+  o.append(make('h2','','곧 출항!'),card(window.myNick||G.nick||'나',[G.ch,G.ct[G.ch]||0,mySkin(G.ch)],G.t||0,stars(list)),others);document.body.append(o);
+  setTimeout(()=>o.remove(),Math.max(0,hold-performance.now()))},0);return out};
+const update0=update;update=dt=>{if(hold){if(performance.now()<hold&&state=='play')return;hold=0}update0(dt)};
+})();
+</script><script>
+// ===== 경쟁전 · 전투 카드 꾸미기 =====
+(()=>{
+const R=[['브론즈','🐚','#b45309',250],['실버','🐟','#64748b',250],['골드','🦀','#ca8a04',500],['다이아','💠','#0284c7',500],['신화','🐙','#9333ea',500],['전설','🐳','#dc2626',750],['마스터','🔱','#15803d',1000],['프로','👑','#1f2937',1000]];
+const T=[];let at=0;R.forEach((r,i)=>{for(let s=0;s<3;s++){T.push({i,s,at});at+=r[3]}});
+const tier=p=>{let k=0;while(k<23&&p>=T[k+1].at)k++;return k},label=k=>R[T[k].i][0]+' '+['I','II','III'][T[k].s];
+window.rankBg=i=>R[i]?`repeating-conic-gradient(from 0deg at 50% 32%,#ffffff22 0 9deg,transparent 9deg 30deg),linear-gradient(165deg,${R[i][2]},#06121f 78%)`:'';
+window.rankTag=i=>R[i]?`${R[i][1]} ${R[i][0]}`:'';
+const css=document.createElement('style');css.textContent=`
+.emb{width:150px;height:150px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:78px serif;border:12px double #fef3c7;box-shadow:0 0 40px currentColor;flex:none}
+.bar{display:flex;gap:4px;width:100%;max-width:420px}.bar div{flex:1;background:#0008;border-radius:8px;overflow:hidden;font-size:11px;padding-bottom:3px}.bar i{display:block;height:14px;background:#fbbf24;margin-bottom:3px}
+.skins{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:420px}.skins button{margin:0;color:#fff;min-width:0;height:70px}`;document.head.append(css);
+const div=(cls,html)=>{const e=document.createElement('div');e.className=cls;e.innerHTML=html||'';return e};
+const best=()=>tier(G.rpMax||0);
+window.cards=()=>{state='ready';const box=div('skins');
+ [-1,0,1,2,3,4,5,6,7].forEach(i=>{const open=i<0||T[best()].i>=i,on=(G.card??-1)==i,b=el(`${on?'✅ ':''}${i<0?'기본 선원증':rankTag(i)}${open?'':' 🔒'}`,()=>{if(!open)return;G.card=i;save();publish();cards()});
+  b.style.background=rankBg(i)||'#0d9488';b.disabled=!open;box.append(b)});
+ screen('전투 카드 꾸미기',div('','<small>경쟁전에서 한 번 도달한 랭크의 배경을 쓸 수 있어요</small>'),box,el('👤 내 카드 보기',()=>window.profile()),el('← 경쟁전',ranked))};
+const publish=()=>{const u=window.firebase&&firebase.auth().currentUser;if(u)firebase.database().ref('stats/'+u.uid+'/rc').set(G.card??-1).catch(e=>console.warn(e))};
+window.ranked=()=>{state='ready';const p=G.rp||0,k=tier(p),t=T[k],r=R[t.i],e=div('emb',r[1]);e.style.background=r[2];e.style.color=r[2];
+ const bar=div('bar');[0,1,2].forEach(s=>{const n=t.i*3+s,from=T[n].at,f=Math.max(0,Math.min(1,(p-from)/r[3]));bar.append(div('',`<i style="width:${f*100}%"></i>${['I','II','III'][s]} · ${from}`))});
+ const go=el('▶ 경쟁전 시작',start);go.classList.add('play');
+ screen('경쟁전',e,div('',`<h2>${label(k)}</h2>점수 ${p} · 최고 ${label(best())}<br><small>3대3 진주 쟁탈전 (봇) · 승리 +100 · 패배 -50</small>`),bar,go,el('🎴 전투 카드 꾸미기',cards),el('← 항구',lobby))};
+let on=false;
+const start=()=>{const md=G.mode,k=tier(G.rp||0);G.mode=3;ui.style.display='none';reset();G.mode=md;on=true;window.friendly=true;
+ U.forEach(u=>{if(u!==me&&!u.box&&u.team!==me.team){const m=.6+k*.035;u.dm*=m;u.max=u.hp=Math.round(u.max*(.8+k*.02))}})};
+const reset0=reset;reset=(...a)=>{on=false;return reset0(...a)};
+const over0=over;over=(...a)=>{const mine=on&&state=='play',t=G.t,ct={...G.ct},out=over0(...a);if(!mine)return out;on=false;
+ G.t=t;G.ct=ct;const before=G.rp||0,old=tier(before);G.rp=Math.max(0,before+(a[0]=='win'?100:a[0]=='draw'?0:-50));G.rpMax=Math.max(G.rpMax||0,G.rp);save();
+ setTimeout(()=>{const k=tier(G.rp);state='ready';screen(a[0]=='win'?'🏆 경쟁전 승리':a[0]=='draw'?'무승부':'경쟁전 패배',div('',`<h2>${rankTag(T[k].i)} ${['I','II','III'][T[k].s]}</h2>${before} → ${G.rp}점${k>old?'<br>⬆️ 승급!':k<old?'<br>⬇️ 강등':''}`),el('계속',ranked))},1700);return out};
+})();
+</script></body></html>
