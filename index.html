@@ -1269,7 +1269,7 @@ function chest(n){const g=new T.Group(),[body,trim]=[['#a16207','#57534e'],['#1d
  add(g,'b',body,60,32,42,0,16,0);add(g,'c',body,42,60,42,0,32,0,0,1.57);for(const s of[-22,22]){add(g,'b',trim,7,34,45,s,16,0);add(g,'c',trim,45,7,45,s,32,0,0,1.57)}
  add(g,'b',trim,13,15,5,0,28,22);if(n)add(g,'s','#22d3ee',9,9,9,0,30,26);if(n==2)for(const s of[-18,0,18])add(g,'k',trim,11,20,11,s,62,0);return g}
 const shot=document.createElement('canvas');const PR=new T.WebGLRenderer({canvas:shot,alpha:true,antialias:true,preserveDrawingBuffer:true});PR.setSize(160,160);
-const pics={};function pic(key,make,front){if(!pics[key]){const s=lit(new T.Scene()),m=make();s.add(m);if(front)m.rotation.y=-1.1;const k=new T.PerspectiveCamera(35,1,1,900);k.position.set(front?0:70,front?80:100,front?190:150);k.lookAt(0,front?45:30,0);PR.render(s,k);pics[key]=shot.toDataURL()}return pics[key]}
+const pics={};function pic(key,make,front){window.dropPic=k=>delete pics[k];if(!pics[key]){const s=lit(new T.Scene()),m=make();s.add(m);if(front)m.rotation.y=-1.1;const k=new T.PerspectiveCamera(35,1,1,900);k.position.set(front?0:70,front?80:100,front?190:150);k.lookAt(0,front?45:30,0);PR.render(s,k);pics[key]=shot.toDataURL()}return pics[key]}
 const BOX=['📦','🧰','🎁'],img=(src,size)=>{const i=new Image();i.src=src;i.style.cssText=`width:${size};height:${size};vertical-align:middle`;return i};
 function swap(root){const w=document.createTreeWalker(root,4),list=[];while(w.nextNode())list.push(w.currentNode);
  for(const t of list){const el=t.parentNode;if(!el||el.tagName=='SCRIPT'||el.tagName=='STYLE')continue;const v=t.nodeValue;
@@ -2130,5 +2130,7 @@ const over0=over;over=(...a)=>{const mine=on&&state=='play',t=G.t,ct={...G.ct},o
 })();
 </script><script>
 // 곰치 싸움꾼: 스킨 목록 자리
-{const i=CH.findIndex(h=>h.n=='곰치 싸움꾼');SKINS[i]=SKINS[i]||[];SKINS[i].push({n:'슬라임 메카',tier:4,col:'#0ea5e9',acc:[],slime:1,fx:['#38bdf8','💧','💥']})}
+{const i=CH.findIndex(h=>h.n=='곰치 싸움꾼');SKINS[i]=SKINS[i]||[];SKINS[i].push({n:'슬라임 메카',tier:4,col:'#0ea5e9',acc:[],slime:1,fx:['#38bdf8','💧','💥']});
+ // 스킨 등록 전에 만들어진 빈 그림을 버리고 로비를 다시 그림
+ window.dropPic&&dropPic('c'+i+'s'+SKINS[i].length);if(state=='ready'&&ui.textContent.includes('출항'))lobby()}
 </script></body></html>
