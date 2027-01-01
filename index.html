@@ -76,8 +76,8 @@ CH.push({n:'날치 사범',ic:'🐟',r:1,need:4000,hp:4200,a:['g',1,0,700,.8],co
 sk:[['물갈퀴 부채',7,'S',[[-.25,0],[0,0],[.25,0]],.6,450],['물살 질주',6,'D',0,.22,0,0],['파도 폭탄',8,'L',[[0,0]],450,900,0,95],['호흡 고르기',10,'B',.3,.8]],
 su:['연쇄 날치차기',0,'D',0,.22,0,0]});
 CH.push({n:'곰치 싸움꾼',ic:'🐍',r:1,need:10000,hp:4600,a:['g',1,0,700,.5],col:'#65a30d',d:'근접 · 빠른 2연타로 체력 흡수, 필살기는 벽을 넘는 도약',
-sk:[['곰치 돌진',6,'D',0,.22,0,0],['먹물 물기',7,'S',[[-.15,0],[.15,0]],.6,450],['바위틈 회복',10,'B',.3,.8],['소용돌이 꼬리',8,'L',[[0,0]],300,800,0,100]],
-su:['해류 도약',0,'D',0,.22,0,0]});
+sk:[['급속 충전',15,'B',0,0],['먹물 물기',7,'S',[[-.15,0],[.15,0]],.6,450],['바위틈 회복',10,'B',.3,.8],['소용돌이 꼬리',8,'L',[[0,0]],300,800,0,100]],
+su:['해류 도약',0,'L',[[0,0]],420,900,0,110]});
 const STEP=[10,30,60,100,150,220,300,400,500,620,750,900,1050,1200,1400,1600,1800,2000,...Array.from({length:32},(_,i)=>2250+i*250)];
 let G={mode:0,map:0,t:0,co:0,pp:0,gm:30,got:0,ch:0,lv:[1,1]},SK=CH[0].sk,traps=[],hunter=0,pow=1,cubes=[],shake=0;
 try{Object.assign(G,JSON.parse(localStorage.getItem('abrawl')))}catch(e){}
@@ -493,25 +493,28 @@ const updateB=update;update=dt=>{updateB(dt);if(!chain)return;if(state!='play'||
  if(t&&D(t.x-me.x,t.y-me.y)<55){const sp=me.sp;damage(t,1300*pow*me.dm,me,1);me.sp=sp;shake=.25;chain.hit.push(t);
   chain.t=chain.hit.length<3?near(360,chain.hit):null;chain.time=chain.t?.6:0}
  else if((chain.time-=dt)<=0)chain=null;if(chain&&chain.time<=0)chain=null}}
-// 곰치 싸움꾼: 2연타 + 피해의 30% 흡수, 저절로 차는 도약 필살기, 착지 후 2.5초 빨라짐
-{const GM=CH.findIndex(h=>h.n=='곰치 싸움꾼');let jump=null,fast=0,second=0;
+// 곰치 싸움꾼: 2연타(피해의 35% 회복), 착지점을 조준하는 도약 + 착지 충격파, 급속 충전
+{const GM=CH.findIndex(h=>h.n=='곰치 싸움꾼');let jump=null,fast=0,second=0,boost=0;
 SH[GM]=['s',[[0,0]],.55];FXS[GM]=['#84cc16','🐍','💥'];ATK[GM]=[['square',300,120,.08,.12],['n',900,300,.08,.1]];G.lv[GM]=G.lv[GM]||1;
 const foes=()=>U.filter(u=>u!==me&&u.team!==me.team&&u.hp>0&&!u.box);
-const punch=()=>{const list=foes().map(u=>[u,u.hp]);arc(130,1.3,650*pow*me.dm,4);
- const dealt=list.reduce((a,[u,h])=>a+Math.max(0,h-u.hp),0);if(dealt)me.hp=Math.min(me.max,me.hp+dealt*.3)};
-const fireG=fire;fire=(aim,len)=>{if(G.ch!=GM)return fireG(aim,len);punch();second=.13};
-const skillG=skill;skill=(i,aim,len)=>{if(G.ch!=GM||i!=4)return skillG(i,aim,len);if(state!='play'||me.hp<=0||me.sp<1||jump)return;
- const t=foes().filter(u=>!hidden(u)&&D(u.x-me.x,u.y-me.y)<380).sort((a,b)=>D(a.x-me.x,a.y-me.y)-D(b.x-me.x,b.y-me.y))[0];
- const a=aim===undefined?me.a:aim,far=t?D(t.x-me.x,t.y-me.y):260;me.a=t?Math.atan2(t.y-me.y,t.x-me.x):a;me.sp=0;
- jump={x:me.x,y:me.y,tx:me.x+Math.cos(me.a)*far,ty:me.y+Math.sin(me.a)*far,t:0}};
-const resetG=reset;reset=(...a)=>{jump=null;fast=second=0;return resetG(...a)};
-const updateG=update;update=dt=>{const x=me?.x,y=me?.y;updateG(dt);if(G.ch!=GM||state!='play'||!me||me.hp<=0){jump=null;return}
- me.sp=Math.min(1,me.sp+dt/20);
+const heal=(list,rate)=>{const d=list.reduce((a,[u,h])=>a+Math.max(0,h-Math.max(0,u.hp)),0);if(d&&me.hp<me.max){me.hp=Math.min(me.max,me.hp+d*rate);fx.push({x:me.x,y:me.y,t:.6,heal:1})}};
+const punch=()=>{const list=foes().map(u=>[u,u.hp]);arc(135,.9,650*pow*me.dm,3);heal(list,.35)};
+const fireG=fire;fire=(aim,len)=>{if(G.ch!=GM)return fireG(aim,len);if(jump)return;punch();second=.12};
+const skillG=skill;skill=(i,aim,len)=>{if(G.ch!=GM)return skillG(i,aim,len);if(state!='play'||me.hp<=0||jump)return;
+ if(i==0){const ready=!(me.cd[0]>0);skillG(i,aim,len);if(ready&&me.cd[0]>0)boost=3;return}
+ if(i!=4)return skillG(i,aim,len);if(me.sp<1)return;
+ const t=foes().filter(u=>!hidden(u)&&D(u.x-me.x,u.y-me.y)<420).sort((a,b)=>D(a.x-me.x,a.y-me.y)-D(b.x-me.x,b.y-me.y))[0];
+ let far;if(aim===undefined){far=t?D(t.x-me.x,t.y-me.y):260;if(t)me.a=Math.atan2(t.y-me.y,t.x-me.x)}else{me.a=aim;far=lr('L',len,420)}
+ me.sp=0;me.quiet=0;jump={x:me.x,y:me.y,tx:me.x+Math.cos(me.a)*far,ty:me.y+Math.sin(me.a)*far,t:0}};
+const resetG=reset;reset=(...a)=>{jump=null;fast=second=boost=0;return resetG(...a)};
+const updateG=update;update=dt=>{const x=me?.x,y=me?.y;updateG(dt);if(G.ch!=GM||state!='play'||!me||me.hp<=0){jump=null;if(me)me.hop=0;return}
+ me.sp=Math.min(1,me.sp+dt*(boost>0?.25:1/25));if(boost>0)boost-=dt;
  if(second>0&&(second-=dt)<=0)punch();
- if(jump){jump.t=Math.min(1,jump.t+dt/.4);const k=jump.t;me.x=jump.x+(jump.tx-jump.x)*k;me.y=jump.y+(jump.ty-jump.y)*k;
-  fx.push({x:me.x,y:me.y,t:.25,trail:1,k:GM});
-  if(k>=1){for(let b=1;b>0&&blocked(me.x,me.y,14);b-=.05){me.x=jump.x+(jump.tx-jump.x)*b;me.y=jump.y+(jump.ty-jump.y)*b}jump=null;fast=2.5;shake=.2}}
- else if(fast>0){fast-=dt;const dx=me.x-x,dy=me.y-y;if(D(dx,dy)<30)move(me,dx*.35,dy*.35)}}}
+ if(jump){jump.t=Math.min(1,jump.t+dt/.55);const k=jump.t;me.x=jump.x+(jump.tx-jump.x)*k;me.y=jump.y+(jump.ty-jump.y)*k;me.hop=Math.sin(Math.PI*k)*150;
+  if(k>=1){for(let b=1;b>0&&blocked(me.x,me.y,14);b-=.05){me.x=jump.x+(jump.tx-jump.x)*b;me.y=jump.y+(jump.ty-jump.y)*b}
+   const list=foes().filter(u=>D(u.x-me.x,u.y-me.y)<124).map(u=>[u,u.hp]),sp=me.sp;for(const[u]of list)damage(u,1400*pow*me.dm,me,1);me.sp=sp;heal(list,.35);
+   for(let n=0;n<12;n++)fx.push({x:me.x+Math.cos(n*.524)*95,y:me.y+Math.sin(n*.524)*95,t:.35,trail:1,k:GM});jump=null;me.hop=0;fast=2.5;shake=.3}}
+ else if(fast>0){fast-=dt;const dx=me.x-x,dy=me.y-y;if(D(dx,dy)<30&&(dx||dy)){move(me,dx*.35,dy*.35);fx.push({x:me.x,y:me.y,t:.15,trail:1,k:GM})}}}}
 // 1대1 쇼다운 연출
 let duel=0,beat=0,step=0;
 const reset0=reset;reset=(...a)=>{duel=0;beat=0;step=0;const b=document.getElementById('duel');if(b&&b.remove)b.remove();return reset0(...a)};
@@ -1466,7 +1469,7 @@ render3=()=>{
  for(const u of U){const ch=u===me?G.ch:u.ch||0,sk=u===me?me.skin:u.skin,key=u.ship!==undefined?'ship'+u.ship+(u.team===me.team):u.box?'box':ch+u.col+(sk||0);let m=units.get(u);
   if(!m||m.key!=key){if(m)sc.remove(m);m=u.ship!==undefined?ship(u.team===me.team):u.box?crate():model(ch,u.col,sk);m.rotation.order='YZX';m.ac=u.ac||0;m.sc=u.sc||0;m.at=-1e4;m.key=key;units.set(u,m);sc.add(m)}
   m.visible=u.hp>0&&(u===me||!hidden(u));const moved=Math.hypot(u.x-m.position.x,u.y-m.position.z)>.5;
-  m.position.set(u.x,moved&&!u.box?Math.abs(Math.sin(performance.now()/90))*5:0,u.y);if(!u.box){m.rotation.y=-u.a;motion(u,m,ch)}}
+  m.position.set(u.x,moved&&!u.box?Math.abs(Math.sin(performance.now()/90))*5:0,u.y);m.position.y+=u.hop||0;if(!u.box){m.rotation.y=-u.a;motion(u,m,ch)}}
  fx3();aura();deco();
  R.render(sc,cam);x.clearRect(0,0,vw,vh);const v=new T.Vector3();
  for(const u of U){const out=u.hp<=0;if(out&&!(mode&&u.wait>0)||u!==me&&!out&&hidden(u))continue;
