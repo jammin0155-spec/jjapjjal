@@ -639,7 +639,7 @@ const begin=(md,map)=>{const keep=[G.mode,G.map],n=N;G.mode=md;G.map=map;N=null;
 const hostStart=()=>{const ids=N.ids.filter(i=>N.p[i]);begin(G.mode,G.map);cubes=[];
  const bots=U.filter(u=>!u.box).slice(0,N.mm&&!mode?8:6);bots.forEach((u,i)=>u.id=i);
   const order=mode?[3,1,4,2,5]:[1,2,3,4,5,6,7];N.pals={};N.slots={};
- ids.forEach((g,n)=>{const i=N.mm?order[n]:N.pos[g],t=bots[i];N.slots[g]=i;bots[i]=N.pals[g]=puppet(i,t.sx,t.sy,N.p[g].max,t.team,mode?(t.team?'#e5484d':'#38bdf8'):t.col);N.at[g]=Date.now()});
+ ids.forEach((g,n)=>{const i=N.mm&&!N.tm?order[n]:N.pos[g],t=bots[i];N.slots[g]=i;bots[i]=N.pals[g]=puppet(i,t.sx,t.sy,N.p[g].max,t.team,mode?(t.team?'#e5484d':'#38bdf8'):t.col);N.at[g]=Date.now()});
  U=[me,...bots.filter((u,i)=>i&&(u.net||N.mm||!offs()[i])),...U.filter(u=>u.ship!==undefined)]};
 const guestStart=p=>{const id=p.ids[uid()];begin(p.mode,p.map);cubes=[];const d=p.u.find(u=>u[0]===id);
  window.netGuest=true;me.id=id;me.team=d[6];[me.x,me.y]=[me.sx,me.sy]=[d[1],d[2]];
@@ -648,7 +648,7 @@ const listen=host=>{N.out=DB().ref('matches/'+host+'/p/'+uid());N.out.onDisconne
  N.ref=DB().ref('matches/'+host+'/p'+(N.host?'':'/'+host));
  N.ref.on('value',s=>{if(!N)return;const v=s.val();
   if(N.host){let n=0;for(const g of N.ids){const d=v&&v[g];if(!d){if(!N.live)delete N.p[g];continue}n++;if(d.at!==(N.raw||(N.raw={}))[g]){N.raw[g]=d.at;N.p[g]=JSON.parse(d.j);N.at[g]=Date.now()}}
-   if(N.live)return;N.ready=n>0;if(!N.mm)party();else if(n===N.ids.length){cancelMM();hostStart()}return}
+   if(N.live)return;N.ready=n>0;if(!N.mm)(N.tm?teamScreen:party)();else if(n===N.ids.length){cancelMM();hostStart()}return}
   if(!v)return;const p=JSON.parse(v.j||'{}');N.last=Date.now();
   if(!N.live){if(!p.go||p.ids[uid()]===undefined)return;cancelMM();guestStart(p)}
   N.p=p},e=>alert('대전 연결 실패: '+e.code))};
@@ -676,9 +676,35 @@ window.challenge=async(id,name)=>{try{const my=uid(),at=firebase.database.Server
  if(!N||!N.host||N.mm||N.live){stop();await DB().ref('matches/'+my).set({at});N={host:true,ids:[],p:{},at:{},names:{},pos:{}};listen(my)}
  if(N.ids.includes(id))return party();const free=[1,2,3,4,5].find(j=>!N.ids.some(g=>N.pos[g]===j));if(!free)return alert('자리가 가득 찼어요.');
  N.ids.push(id);N.names[id]=clean(name);N.pos[id]=free;await DB().ref('matches/'+my+'/guests/'+id).set(true);await DB().ref('duels/'+id+'/'+my).set({at});party()}catch(e){alert('초대 실패: '+(e.code||e.message))}};
+// 팀: 친구 2명까지 초대해 같은 편으로 매치메이킹
+const teamOpen=()=>N&&N.tm&&!N.mm&&!N.live;
+const teamScreen=window.team=()=>{if(!firebase.auth().currentUser)return alert('먼저 Google 로그인을 해주세요.');
+ if(N&&!N.tm)stop();if(G.mode<1||G.mode>3)G.mode=1;state='ready';const ids=teamOpen()?N.ids:[];
+ const btns=[0,1].map(i=>{const f=ids[i];return f?el(`👤 ${N.names[f]} · ${N.p[f]?'준비 완료 ✅':'초대 중…'}<br><small>눌러서 내보내기</small>`,()=>{N.ids=N.ids.filter(g=>g!==f);delete N.p[f];DB().ref('matches/'+uid()+'/guests/'+f).remove();if(!N.ids.length)stop();teamScreen()}):el('➕ 친구를 팀에 초대',teamInvite)});
+ screen('우리 팀',el(`👑 나 · ${CH[G.ch].n}`,pick),...btns,el('🧭 '+MODES[G.mode][0]+' (눌러서 변경)',()=>{G.mode=G.mode%3+1;save();teamScreen()}),
+  el('⚔️ 같은 팀으로 매칭 시작',teamSearch),el('← 항구 (팀 해산)',()=>{cancelMM();stop();lobby()}))};
+const teamInvite=async()=>{try{const all=Object.keys((await DB().ref('friends/'+uid()).get()).val()||{}).filter(i=>!(teamOpen()&&N.ids.includes(i)));
+ const rows=await Promise.all(all.map(async id=>{const n=clean((await DB().ref('profiles/'+id+'/nick').get()).val());return el(n+' 초대',async()=>{try{const my=uid(),at=firebase.database.ServerValue.TIMESTAMP;
+   if(!teamOpen()){stop();await DB().ref('matches/'+my).set({at});N={host:true,tm:1,ids:[],p:{},at:{},names:{},pos:{}};listen(my)}
+   if(N.ids.length>=2)return teamScreen();N.ids.push(id);N.names[id]=n;N.pos[id]=[1,2].find(j=>!Object.values(N.pos).includes(j))||N.ids.length;
+   await DB().ref('matches/'+my+'/guests/'+id).set(true);await DB().ref('duels/'+id+'/'+my).set({at,team:1});teamScreen()}catch(e){alert('초대 실패: '+(e.code||e.message))}})}));
+ screen('팀에 초대',...rows,...(rows.length?[]:[el('친구 추가하러 가기',()=>window.friendScreen())]),el('← 뒤로',teamScreen))}catch(e){alert('친구 목록을 불러오지 못했어요: '+(e.code||e.message))}};
+const teamSearch=async()=>{try{if(teamOpen()&&N.ids.some(g=>!N.p[g]))return alert('아직 수락하지 않은 친구가 있어요.');
+ if(!teamOpen())return window.find();cancelMM();
+ const my=uid(),md=G.mode,q=DB().ref('queue/'+md),box=DB().ref('mm/'+my),ts=firebase.database.ServerValue.TIMESTAMP,mine=[...N.ids];
+ await box.remove();const m=MM={my,q,box,ids:[]};const b=document.createElement('b'),show=()=>b.textContent=MODES[md][0]+' · 우리 팀 '+(mine.length+1)+'명 · 상대 찾는 중 '+(mine.length+1+m.ids.length)+'/6';show();
+ screen('매치메이킹',b,el('취소',()=>{cancelMM();stop();lobby()}));
+ await q.set({id:my,at:ts});m.beat=setInterval(()=>q.transaction(v=>!v?null:v.id===my?{id:my,at:ts}:undefined),5000);
+ const go=async()=>{if(MM!==m||!N||N.mm)return;clearInterval(m.beat);clearTimeout(m.wait);q.transaction(v=>!v||v.id===my?null:undefined);
+  const others=m.ids.filter(i=>!mine.includes(i)).slice(0,5-mine.length),free=[1,2,3,4,5].filter(j=>!mine.some(g=>N.pos[g]===j));
+  N.mm=1;others.forEach((g,i)=>{N.pos[g]=free[i]});N.ids=[...mine,...others];
+  try{for(const g of others){await DB().ref('matches/'+my+'/guests/'+g).set(true);await DB().ref('duels/'+g+'/'+my).set({at:ts})}}catch(e){console.warn(e)}
+  m.wait=setTimeout(()=>{if(N){cancelMM();hostStart()}},others.length?3000:100)};
+ m.wait=setTimeout(go,8000);box.on('value',v=>{if(MM!==m||!N||N.mm)return;m.ids=Object.keys(v.val()||{});show();if(m.ids.length>=5-mine.length)go()});
+}catch(e){cancelMM();alert('매치메이킹 실패: '+(e.code||e.message));lobby()}};
 const invited=async s=>{const id=s.key,v=s.val();await s.ref.remove();if(state=='play'||Date.now()-v.at>60000)return;
- const auto=!!MM&&MM.other===id,name=(await DB().ref('profiles/'+id+'/nick').get()).val();if(!auto&&!confirm(name+' 님이 친선전을 신청했어요. 수락할까요?'))return;
- if(!auto)cancelMM();stop();N={host:false,mm:auto?1:0};state='ready';const b=document.createElement('b');b.textContent='방장이 시작하기를 기다리는 중…';
+ const auto=!!MM&&MM.other===id,name=(await DB().ref('profiles/'+id+'/nick').get()).val();if(!auto&&!confirm(name+(v.team?' 님이 팀에 초대했어요. 수락할까요?':' 님이 친선전을 신청했어요. 수락할까요?')))return;
+ if(!auto)cancelMM();stop();N={host:false,mm:auto||v.team?1:0};state='ready';const b=document.createElement('b');b.textContent='방장이 시작하기를 기다리는 중…';
  screen('친선 전투',b,el('나가기',()=>{if(N)N.out.remove();stop();lobby()}));listen(id);write({ready:1,max:myMax()})};
 let inbox;
 firebase.auth().onAuthStateChanged(u=>{if(inbox)inbox.off();stop();if(!u)return;inbox=DB().ref('duels/'+u.uid);
@@ -1891,8 +1917,9 @@ lobby=()=>{lobbyOld();const W=innerWidth,H=innerHeight;if(W<H&&portraitOk)return
  put(shop,'left:52px;top:170px;width:76px;height:64px','<i>🛒</i>상점','y');
  put(chars,'left:52px;top:244px;width:76px;height:64px','<i>👥</i>캐릭터');
  if(hero){root.append(hero);hero.onclick=()=>info(G.ch)}
- put(party||btn(()=>window.party&&window.party()),'left:28%;top:250px;width:54px;height:48px','➕');
- put(btn(()=>window.party?window.party():alert('서버에 연결하지 못했어요.')),'right:28%;top:250px;width:54px;height:48px','➕');
+ put(btn(()=>window.team?window.team():alert('☰ 메뉴에서 Google 로그인을 먼저 해 주세요.')),'left:28%;top:250px;width:54px;height:48px','➕');
+ put(party||btn(()=>window.party?window.party():alert('☰ 메뉴에서 Google 로그인을 먼저 해 주세요.')),'left:52px;top:318px;width:76px;height:64px','<i>🎮</i>친선');
+ put(btn(()=>window.team?window.team():alert('☰ 메뉴에서 Google 로그인을 먼저 해 주세요.')),'right:28%;top:250px;width:54px;height:48px','➕');
  put(btn(()=>window.skinScreen&&skinScreen(G.ch)),'left:35%;top:330px;width:58px;height:44px','👕');
  put(pass,'left:52px;bottom:14px;width:146px;height:88px',`<i>🎫</i>짭패스${window.passReady&&passReady()?' ❗':''}`);
  put(btn(()=>alert('📅 오늘의 미션: 3판 플레이 '+Math.min(3,G.day&&G.day.n||0)+'/3\n완료하면 코인 +100')),'left:208px;bottom:14px;width:72px;height:82px','<i>📋</i>퀘스트','y');
