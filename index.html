@@ -563,7 +563,7 @@ window.account=async()=>{const A=firebase.auth(),g=new firebase.auth.GoogleAuthP
   fromAnon=true;
   try{await A.signInWithCredential(e.credential);return'switching'}
   catch(x){fromAnon=false;if(old&&!window.myNick)await window.regNick(old);return fail(x)}}};
-firebase.auth().onAuthStateChanged(async u=>{if(!u)firebase.auth().signInAnonymously().catch(e=>console.warn('익명 로그인 실패',e.code));user=u;ready=false;window.myNick=null;window.cloudName=u?()=>(window.myNick||'내 계정').replace(/[<>&]/g,''):null;
+firebase.auth().onAuthStateChanged(async u=>{if(!u)firebase.auth().signInAnonymously().catch(e=>console.warn('익명 로그인 실패',e.code));user=u;ready=false;window.synced=null;window.myNick=null;window.cloudName=u?()=>(window.myNick||'내 계정').replace(/[<>&]/g,''):null;
  if(live){live.off();live=null}pending=null;cloudStr='';
  if(u)try{const v=(await ref().get()).val();let linked;try{linked=localStorage.getItem('abrawl_uid')}catch(e){}
    const seen=getSeen();
@@ -573,7 +573,7 @@ firebase.auth().onAuthStateChanged(async u=>{if(!u)firebase.auth().signInAnonymo
        else if(fromAnon){if(!confirm('계정의 🏆 '+d.t+' 기록이 이 기기 기록으로 덮여 사라져요. 계속할까요?'))apply(v)}
        else if(linked&&linked!=u.uid)return firebase.auth().signOut()}
      else if(v.at!=seen)apply(v);else cloudStr=v.s}
-   fromAnon=false;ready=true;try{localStorage.setItem('abrawl_uid',u.uid)}catch(e){}
+   fromAnon=false;ready=true;window.synced=u.uid;try{localStorage.setItem('abrawl_uid',u.uid)}catch(e){}
    cloudPush();if(linked!=u.uid&&!u.isAnonymous)alert('계정에 저장됐어요!');
    live=ref();live.on('value',q=>{const n=q.val();if(n&&n.s&&n.at!=getSeen())pending=n})}
   catch(e){alert('계정 저장 실패: '+(e.code||e.message))}
@@ -2148,12 +2148,28 @@ const over0=over;over=(...a)=>{const mine=on&&state=='play',t=G.t,ct={...G.ct},o
  window.dropPic&&dropPic('c'+i+'s'+SKINS[i].length);if(state=='ready'&&ui.textContent.includes('출항'))lobby()}
 </script><script>
 // 첫 실행: 해 본 적 있는지 묻고 Google 로그인
-if(!G.tut&&!G.best){window.welcoming=true;const prev=lobby;
- const start=()=>{window.welcoming=false;window.onSynced=null;window.tutorial()};
- const ask=()=>{state='ready';screen('전에 해 본 적 있나요?',
-  el('☁️ 네, Google로 로그인할게요',async()=>{if(!window.account)return alert('서버에 연결하지 못했어요. 인터넷을 확인해 주세요.');
-   window.onSynced=had=>{window.welcoming=false;if(had){G.tut=true;save();lobby()}else start()};
-   if(await window.account()==='linked'){alert('이 Google 계정에는 예전 기록이 없어요. 튜토리얼부터 시작할게요.');start()}}),
-  el('🌱 아니요, 처음이에요',start))};
+if(!G.tut&&!G.best){window.welcoming=true;const prev=lobby;let msg='',busy=false;
+ const start=()=>{window.welcoming=false;window.tutorial()};
+ const say=t=>{msg=t;if(window.welcoming)ask()};
+ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+ const login=async()=>{if(!window.account)return alert('서버에 연결하지 못했어요. 인터넷을 확인해 주세요.');
+  if(busy)return;busy=true;say('Google 로그인 중… 잠시만 기다려 주세요.');
+  const slow=setTimeout(()=>{busy=false;say('응답이 늦어요. 새로고침한 뒤 다시 눌러 주세요.')},20000);
+  try{const A=firebase.auth(),now=A.currentUser;
+   // 이미 Google 로그인 상태면 account()가 로그아웃해 버리므로 부르지 않는다
+   const res=now&&!now.isAnonymous?'switching':await window.account();
+   if(res==='linked'){window.welcoming=false;alert('이 Google 계정에는 예전 기록이 없어요. 튜토리얼부터 시작할게요.');return start()}
+   if(res!=='switching')return say('로그인이 끝나지 않았어요. 다시 눌러 주세요.');
+   say('기록을 불러오는 중…');
+   for(let i=0;i<60;i++){const u=A.currentUser;
+    if(u&&!u.isAnonymous&&window.synced===u.uid){window.welcoming=false;
+     if(G.t>0||G.best>0||G.got>0){G.tut=true;save();return lobby()}
+     alert('이 Google 계정에는 예전 기록이 없어요. 튜토리얼부터 시작할게요.');return start()}
+    await sleep(250)}
+   say('기록을 불러오지 못했어요. 새로고침한 뒤 다시 눌러 주세요.')}
+  catch(e){say('로그인 실패: '+(e.code||e.message))}
+  finally{clearTimeout(slow);busy=false}};
+ const ask=()=>{state='ready';const note=document.createElement('small');note.textContent=msg;
+  screen('전에 해 본 적 있나요?',el('☁️ 네, Google로 로그인할게요',login),el('🌱 아니요, 처음이에요',start),note)};
  lobby=()=>{if(window.welcoming)return ask();prev()};ask()}
 </script></body></html>
