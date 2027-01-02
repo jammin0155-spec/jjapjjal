@@ -421,7 +421,7 @@ c.onpointermove=e=>{for(const k in touch){const t=touch[k];if(t.id!=e.pointerId)
 c.onpointerup=c.onpointercancel=e=>{for(const k in touch)if(touch[k].id==e.pointerId){const t=touch[k];delete touch[k];if(k=='S'&&e.type=='pointerup'){if(D(t.dx,t.dy)>.35)skill(t.k,Math.atan2(t.dy,t.dx),D(t.dx,t.dy));else if(!t.moved)skill(t.k)}if(k=='R'&&e.type=='pointerup')if(D(t.dx,t.dy)>.35)attack(Math.atan2(t.dy,t.dx),D(t.dx,t.dy));else if(!t.moved)attack()}};
 onkeydown=e=>{const k=e.code.replace('Key','').toLowerCase();keys[k]=1;if(k=='space')attack();if(k=='e')skill(4);const n=e.key-1;if(n>=0&&n<4)skill(n)};onkeyup=e=>delete keys[e.code.replace('Key','').toLowerCase()];
 reset();lobby();let last=performance.now();
-(function loop(now){const dt=Math.min(.05,((now||last)-last)/1000);last=now||last;requestAnimationFrame(loop);try{if(state=='play')update(dt);draw()}catch(e){console.error(e);let d=document.getElementById('err');if(!d){d=document.createElement('div');d.id='err';d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:9;background:#900;color:#fff;font:12px sans-serif;padding:4px;max-width:70%';document.body.append(d)}d.textContent='v45 오류: '+e.message}})();
+(function loop(now){const dt=Math.min(.05,((now||last)-last)/1000);last=now||last;requestAnimationFrame(loop);try{if(state=='play')update(dt);draw()}catch(e){console.error(e);let d=document.getElementById('err');if(!d){d=document.createElement('div');d.id='err';d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:9;background:#900;color:#fff;font:12px sans-serif;padding:4px;max-width:70%';document.body.append(d)}d.textContent='v46 오류: '+e.message}})();
 
 // 효과음
 let AC,NB,lastHurt=0,lastTick=0;
@@ -518,7 +518,8 @@ const updateG=update;update=dt=>{const x=me?.x,y=me?.y;updateG(dt);if(G.ch!=GM||
  me.sp=Math.min(1,me.sp+dt*(boost>0?.25:1/25));if(boost>0)boost-=dt;
  if(second>0&&(second-=dt)<=0)punch();
  if(jump){jump.t=Math.min(1,jump.t+dt/.55);const k=jump.t;me.x=jump.x+(jump.tx-jump.x)*k;me.y=jump.y+(jump.ty-jump.y)*k;me.hop=Math.sin(Math.PI*k)*150;
-  if(k>=1){for(let b=1;b>0&&blocked(me.x,me.y,14);b-=.05){me.x=jump.x+(jump.tx-jump.x)*b;me.y=jump.y+(jump.ty-jump.y)*b}
+  if(k>=1){// 벽 위로 떨어지면 가장 가까운 빈자리로 (걷기와 같은 크기 22로 검사)
+   if(blocked(me.x,me.y,23)){let spot=null;for(let d=6;d<=400&&!spot;d+=6)for(let n=0;n<24;n++){const X=jump.tx+Math.cos(n*.2618)*d,Y=jump.ty+Math.sin(n*.2618)*d;if(!blocked(X,Y,23)){spot=[X,Y];break}}[me.x,me.y]=spot||[jump.x,jump.y]}
    const list=foes().filter(u=>D(u.x-me.x,u.y-me.y)<124).map(u=>[u,u.hp]),sp=me.sp;for(const[u]of list)damage(u,1400*pow*me.dm,me,1);me.sp=sp;heal(list,.35);
    for(let n=0;n<12;n++)fx.push({x:me.x+Math.cos(n*.524)*95,y:me.y+Math.sin(n*.524)*95,t:.35,trail:1,k:GM});jump=null;me.hop=0;fast=2.5;shake=.3}}
  else if(fast>0){fast-=dt;const dx=me.x-x,dy=me.y-y;if(D(dx,dy)<30&&(dx||dy)){move(me,dx*.35,dy*.35);fx.push({x:me.x,y:me.y,t:.15,trail:1,k:GM})}}}}
@@ -925,7 +926,7 @@ window.tutorial=()=>{G.tut=true;save();const md=G.mode;G.mode=0;ui.style.display
   else if(step==2&&me.cd.some(v=>v>0)){step=3;me.sp=1}
   else if(step==3&&me.sp<1)step=4;
   dummy.hp=dummy.max;me.hp=me.max;text.textContent=steps[step]},100)};
-</script><div style="position:fixed;right:4px;top:env(safe-area-inset-top,0px);z-index:9;color:#fff8;font:11px sans-serif;pointer-events:none">v45</div><script>
+</script><div style="position:fixed;right:4px;top:env(safe-area-inset-top,0px);z-index:9;color:#fff8;font:11px sans-serif;pointer-events:none">v46</div><script>
 // 스킨: [희귀이름,색] / [영웅이름,색,장식,무기] / [전설이름,색,장식,무기,이펙트색,이펙트글자]
 const SKIN_ROWS=[
 ['산호 닻잡이#fb7185','심해 잠수부#0ea5e9 pads,tank disc','황금 해적왕#fbbf24 crown,cape trident #fde047 👑'],
